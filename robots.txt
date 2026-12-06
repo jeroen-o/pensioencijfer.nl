@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://pensioencijfer.nl/sitemap.xml
