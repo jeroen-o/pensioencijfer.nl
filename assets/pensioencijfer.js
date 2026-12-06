@@ -6,7 +6,9 @@
   var E = PC.euro;
 
   var S = leeg();
-  var stap = 0, STAPPEN = ['start', 'situatie', 'inkomen', 'pensioen', 'vermogen', 'woning', 'wensen', 'controle', 'resultaat'];
+  var HAND = ['start', 'situatie', 'inkomen', 'pensioen', 'vermogen', 'woning', 'wensen', 'controle', 'resultaat'];
+  var DEMO = ['start', 'welkom', 'ophalen', 'wensen', 'controle', 'resultaat'], LABELS = ['Extensie', 'DigiD', 'Mijn&shy;pensioen&shy;overzicht.nl', 'Jouw wensen', 'Jouw pensioen&shy;cijfer'];
+  var STAPPEN = HAND, stap = 0, sub = 0, opgehaald = false, demoPartner = true, digidApp = true;
   var R = null, perMaand = false;
 
   function leeg() {
@@ -17,11 +19,21 @@
 
   /* ---------- navigatie ---------- */
   function toon(n) {
-    stap = n;
-    $$('[data-stap]').forEach(function (el) { el.classList.toggle('hidden', el.getAttribute('data-stap') !== STAPPEN[n]); });
-    var pr = $('#progress'); pr.classList.toggle('hidden', n === 0);
-    pr.innerHTML = STAPPEN.slice(1).map(function (_, i) { return '<div class="' + (i + 1 < n ? 'done' : i + 1 === n ? 'cur' : '') + '"></div>'; }).join('');
-    $('#stap-label').textContent = n > 0 && n < 8 ? 'Stap ' + n + ' van 7' : '';
+    if (typeof n === 'string') { if (STAPPEN.indexOf(n) < 0) STAPPEN = HAND; n = STAPPEN.indexOf(n); }
+    stap = n; var naam = STAPPEN[n];
+    $$('[data-stap]').forEach(function (el) { el.classList.toggle('hidden', el.getAttribute('data-stap') !== naam); });
+    var pr = $('#progress');
+    if (STAPPEN === DEMO) {
+      var pos = naam === 'ophalen' ? sub : naam === 'wensen' ? 3 : naam === 'controle' || naam === 'resultaat' ? 4 : -1;
+      pr.className = pos < 0 ? 'hidden' : '';
+      pr.innerHTML = '<ol class="stepper">' + LABELS.map(function (l, i) { return '<li class="' + (i < pos || naam === 'resultaat' ? 'done' : i === pos ? 'cur' : '') + '"' + (i === pos ? ' aria-current="step"' : '') + '><span>' + l + '</span></li>'; }).join('') + '</ol>';
+      $('#stap-label').textContent = pos >= 0 && naam !== 'resultaat' ? 'Demo · stap ' + (pos + 1) + ' van 5' : (pos >= 0 ? 'Demo' : '');
+      if (naam === 'ophalen') renderOphalen();
+    } else {
+      pr.className = 'progress' + (n === 0 ? ' hidden' : '');
+      pr.innerHTML = STAPPEN.slice(1).map(function (_, i) { return '<div class="' + (i + 1 < n ? 'done' : i + 1 === n ? 'cur' : '') + '"></div>'; }).join('');
+      $('#stap-label').textContent = n > 0 && n < 8 ? 'Stap ' + n + ' van 7' : '';
+    }
     if (STAPPEN[n] === 'woning') $('#woning-koop').classList.toggle('hidden', S.woning !== 'koop'), $('#woning-huur').classList.toggle('hidden', S.woning !== 'huur');
     if (STAPPEN[n] === 'controle') renderControle();
     if (STAPPEN[n] === 'resultaat') renderResultaat();
@@ -30,6 +42,35 @@
   }
   function volgende() { if (!lees(STAPPEN[stap])) return; toon(Math.min(stap + 1, STAPPEN.length - 1)); }
   function vorige() { lees(STAPPEN[stap], true); toon(Math.max(stap - 1, 0)); }
+
+  /* ---------- demo: inloggen, drie vragen en gegevens ophalen (simulatie) ---------- */
+  function demoData() { var d = kopie(PC.VOORBEELD); if (!demoPartner) d.metPartner = false; return d; }
+  function renderOphalen() {
+    $$('[data-sub]').forEach(function (el) { el.classList.toggle('hidden', +el.getAttribute('data-sub') !== sub); });
+    var dg = $('#digid-tekst'); if (dg) dg.textContent = digidApp ? 'Je bevestigt het inloggen met de DigiD-app op je telefoon.' : 'Je logt in met je gebruikersnaam, wachtwoord en een sms-code.';
+    $('#oph-voor').classList.toggle('hidden', opgehaald); $('#oph-na').classList.toggle('hidden', !opgehaald);
+    if (opgehaald) $('#oph-lijst').innerHTML = kv([
+      ['Ouderdomspensioen ' + (S.jij.naam || 'jij') + ' (te bereiken, bruto per jaar)', eu(S.jij.pensioen)], ['Opgebouwd tot nu', eu(S.jij.opgebouwd)],
+      S.metPartner ? ['Partnerpensioen bij overlijden', eu(S.jij.nabestaanden)] : null,
+      ['AOW-datum', PC.datum(PC.aowDatum(PC.parseDatum(S.jij.geboortedatum)))],
+      S.metPartner ? ['Ouderdomspensioen partner (te bereiken, bruto per jaar)', eu(S.partner.pensioen)] : null,
+      S.metPartner ? ['AOW-datum partner', PC.datum(PC.aowDatum(PC.parseDatum(S.partner.geboortedatum)))] : null]);
+  }
+  function ophalen() {
+    var k = $('#oph-knop'), st = $('#oph-status'); k.disabled = true; st.textContent = 'Bezig met ophalen (demo)…';
+    setTimeout(function () { S = demoData(); vulFormulier(); opgehaald = true; k.disabled = false; st.textContent = ''; renderOphalen(); var h = $('#oph-na h2'); if (h) { h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: true }); } }, 900);
+  }
+  function drieVragen() {
+    var d = $('#dlg-vragen'); $('#vragen-fout').textContent = '';
+    if (d.showModal) d.showModal(); else d.setAttribute('open', '');
+  }
+  function naVragen() {
+    var q = ['q-digid', 'q-app', 'q-partner'].map(function (n) { var c = $('[name="' + n + '"]:checked'); return c ? c.value : ''; });
+    if (q.indexOf('') > -1) { $('#vragen-fout').textContent = 'Beantwoord alle drie de vragen.'; return; }
+    sluit($('#dlg-vragen')); digidApp = q[1] === 'ja'; demoPartner = q[2] === 'ja';
+    if (q[0] === 'nee') { STAPPEN = HAND; S = leeg(); S.metPartner = demoPartner; vulFormulier(); toon(1); return; }
+    sub = 0; opgehaald = false; toon('ophalen');
+  }
 
   /* ---------- formulier <-> state ---------- */
   function v(name) { var el = $('[name="' + name + '"]'); if (!el) return ''; if (el.type === 'radio') { var c = $('[name="' + name + '"]:checked'); return c ? c.value : ''; } return el.value.trim(); }
@@ -79,7 +120,7 @@
     if (naam === 'woning') {
       S.woningwaarde = v('woningwaarde'); S.huur = v('huur');
       S.leningdelen = $$('#leningdelen .box').map(function (b) {
-        var o = {}; ['schuld', 'rente', 'vorm', 'maand', 'einddatum', 'eindeAftrek'].forEach(function (k) { o[k] = $('[data-k="' + k + '"]', b).value; }); return o;
+        var o = {}; ['schuld', 'rente', 'vorm', 'maand', 'einddatum', 'eindeAftrek', 'eindeRvp'].forEach(function (k) { o[k] = $('[data-k="' + k + '"]', b).value; }); return o;
       });
       if (S.woning === 'koop' && !zonderCheck) {
         $$('#leningdelen .box').forEach(function (b) {
@@ -135,7 +176,8 @@
         [['annuitair', 'Annuïtair'], ['lineair', 'Lineair'], ['aflossingsvrij', 'Aflossingsvrij'], ['overig', 'Spaar/beleggen/overig']].map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === o.vorm ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select></div>' +
         '<div class="field"><label>Bruto maandbedrag <span class="hint">(leeg = berekenen)</span></label><div class="euro"><input type="text" data-euro data-k="maand" value="' + (o.maand ? PC.getal(PC.parseEuro(o.maand)) : '') + '"></div></div></div>' +
         '<div class="two"><div class="field"><label>Einddatum leningdeel</label><input type="date" data-k="einddatum" value="' + (o.einddatum || '') + '"></div>' +
-        '<div class="field"><label>Einde hypotheekrenteaftrek</label><input type="date" data-k="eindeAftrek" value="' + (o.eindeAftrek || '') + '"><div class="hint">Maximaal 30 jaar na de start van je hypotheek.</div></div></div></div>';
+        '<div class="field"><label>Einde hypotheekrenteaftrek</label><input type="date" data-k="eindeAftrek" value="' + (o.eindeAftrek || '') + '"><div class="hint">Maximaal 30 jaar na de start van je hypotheek.</div></div></div>' +
+        '<div class="field half"><label>Einde rentevaste periode <span class="hint">(optioneel)</span></label><input type="date" data-k="eindeRvp" value="' + (o.eindeRvp || '') + '"></div></div>';
     }).join('');
     bindEuro(w);
   }
@@ -168,7 +210,7 @@
       .concat(S.verplichtingen.map(function (o) { return [o.soort, eu(o.maand) + ' p/m' + (o.einddatum ? ' tot ' + dt(o.einddatum) : '')]; })));
     if (S.woning === 'koop') {
       out += '<' + h + '>Hypotheekoverzicht</' + h + '>' + kv([['Woningwaarde', eu(S.woningwaarde)]].concat(S.leningdelen.filter(function (l) { return l.schuld; }).map(function (l, i) {
-        return ['Leningdeel ' + (i + 1), eu(l.schuld) + ' · ' + (l.rente || '—') + '% · ' + l.vorm + ' · einde ' + dt(l.einddatum) + (l.eindeAftrek ? ' · renteaftrek tot ' + dt(l.eindeAftrek) : '')];
+        return ['Leningdeel ' + (i + 1), eu(l.schuld) + ' · ' + (l.rente || '—') + '% · ' + l.vorm + ' · einde ' + dt(l.einddatum) + (l.eindeAftrek ? ' · renteaftrek tot ' + dt(l.eindeAftrek) : '') + (l.eindeRvp ? ' · rentevast tot ' + dt(l.eindeRvp) : '')];
       })));
     } else out += '<' + h + '>Wonen</' + h + '>' + kv([['Huur per maand', eu(S.huur)]]);
     return out;
@@ -195,10 +237,17 @@
     return '<div class="moment">' + sc + '<div><div class="muted" style="font-size:.9rem">' + PC.datum(m.datum) + ' (' + PC.leeftijdTekst(m.leeftijd) + ')' + (m.scenario ? ' · scenario' : '') + '</div>' +
       '<h3 style="margin:2px 0 6px">' + m.titel + (m.voorlopig ? ' <span class="tag">indicatief</span>' : '') + '</h3><p style="margin:0 0 8px;font-size:.95rem">' + m.tekst + '</p>' +
       '<div class="amounts">' +
-      (m.restschuld ? '<span>Af te lossen</span><b>' + E(m.restschuld) + '</b>' :
+      (m.regels ? m.regels.map(function (r) { return '<span>' + r[0] + '</span><b>' + r[1] + '</b>'; }).join('') : m.restschuld ? '<span>Af te lossen</span><b>' + E(m.restschuld) + '</b>' :
         '<span>Te verwachten bruto inkomen' + (m.id === 'vijf' ? ' (jij)' : ' huishouden') + '</span><b>' + b(m.bruto) + '</b><span>Netto (schatting)</span><b>' + b(m.nettoBedrag) + '</b>') +
       (m.h ? '<span>Vaste lasten (netto)</span><b>− ' + b(m.h.lasten) + '</b><span>Besteedbaar</span><b>' + b(m.h.besteedbaar) + '</b>' : '') +
-      '</div>' + bar + (m.h ? '<p style="margin:10px 0 0"><button type="button" class="x" data-meer="' + (m.key || '') + '">Meer informatie</button></p>' : '') + '</div></div>';
+      '</div>' + perPersoon(m) + bar + (m.h ? '<p style="margin:10px 0 0"><button type="button" class="x" data-meer="' + (m.key || '') + '">Meer informatie</button></p>' : '') + '</div></div>';
+  }
+  function perPersoon(m) {
+    if (!m.h || !R) return '';
+    var d = [[R.jij.naam || 'Jij', m.h.jij], [(R.partner && R.partner.naam) || 'Partner', m.h.partner]].filter(function (x) { return x[1] && x[1].netto > 0.5; })
+      .map(function (x) { return x[0] + ' <b>' + E(x[1].netto / 12) + '</b>'; });
+    if (m.h.vermogen > 0.5) d.push('uit eigen vermogen <b>' + E(m.h.vermogen / 12) + '</b>');
+    return d.length > 1 ? '<p class="hint" style="margin:8px 0 0">Netto per maand: ' + d.join(' · ') + '</p>' : '';
   }
   /* ---------- meer informatie per moment (dialoog) ---------- */
   var INFO = {};
@@ -209,6 +258,7 @@
     function pers(naam, p) {
       if (!p) return ''; if (p.fase === 'overleden') return '';
       if (p.fase === 'werk') return rij(naam + ': inkomen uit werk (bruto)', p.bruto);
+      if (p.label) return rij(naam + ': ' + p.label, p.bruto);
       return rij(naam + ': pensioen (bruto)', p.pensioen) + rij(naam + ': AOW (bruto)', p.aow) + rij(naam + ': lijfrente (bruto)', p.lijfrente) +
         rij(naam + ': overig, zoals nabestaandenpensioen (bruto)', Math.max(0, p.bruto - (p.pensioen || 0) - (p.aow || 0) - (p.lijfrente || 0)));
     }
@@ -239,7 +289,7 @@
     INFO = {}; R.momenten.forEach(function (m) { m.key = m.id; INFO[m.id] = m; });
     $('#res-momenten').innerHTML = R.momenten.map(momentHTML).join('');
     $('#res-levens').innerHTML = R.levens.length ? '<h2 style="margin-top:28px">En als het tegenzit?</h2>' + R.levens.map(function (l) {
-      var mm = { key: l.id, datum: R.aowJij, leeftijd: PC.leeftijdOp(R.jij.geb, R.aowJij), titel: l.titel, tekst: l.tekst, bruto: l.h.bruto, nettoBedrag: l.h.netto, h: l.h, s: l.s }; INFO[l.id] = mm; return momentHTML(mm);
+      var ld = l.datum || R.aowJij, mm = { key: l.id, scenario: true, datum: ld, leeftijd: PC.leeftijdOp(R.jij.geb, ld), titel: l.titel, tekst: l.tekst, bruto: l.h.bruto, nettoBedrag: l.h.netto, h: l.h, s: l.s }; INFO[l.id] = mm; return momentHTML(mm);
     }).join('') : '';
     $('#res-tips').innerHTML = R.tips.map(function (t) { return '<details><summary>' + t.k + '</summary><p>' + t.t + '</p></details>'; }).join('');
   }
@@ -264,8 +314,11 @@
     function sec(n, t, body) { return '<section class="pg"><h2><span class="nr">' + n + '</span> ' + t + '</h2>' + body + '</section>'; }
     var momentenR = R.momenten.map(function (m) {
       return '<div class="rm"><div><div class="muted">' + PC.datum(m.datum) + ' (' + PC.leeftijdTekst(m.leeftijd) + ')</div><h3>' + m.titel + (m.s ? ' — cijfer ' + m.s.cijfer : '') + '</h3><p>' + m.tekst + '</p></div>' +
-        '<div class="rbox">' + (m.restschuld ? 'Af te lossen<br><b>' + E(m.restschuld) + '</b>' : 'Te verwachten bruto inkomen<br><b>' + E(m.bruto) + '</b><br>Netto (schatting)<br><b>' + E(m.nettoBedrag) + '</b>' + (m.h ? '<br>Besteedbaar na vaste lasten<br><b>' + E(m.h.besteedbaar) + '</b><br>' + (m.s.verschil < 0 ? 'Tekort' : 'Ruimte') + ' t.o.v. je doel<br><b>' + E(Math.abs(m.s.verschil) / 12) + ' per maand</b>' : '')) + '<div class="muted" style="font-size:9pt">per jaar</div></div></div>';
+        '<div class="rbox">' + (m.regels ? m.regels.map(function (r) { return r[0] + '<br><b>' + r[1] + '</b>'; }).join('<br>') : m.restschuld ? 'Af te lossen<br><b>' + E(m.restschuld) + '</b>' : 'Te verwachten bruto inkomen<br><b>' + E(m.bruto) + '</b><br>Netto (schatting)<br><b>' + E(m.nettoBedrag) + '</b>' + (m.h ? '<br>Besteedbaar na vaste lasten<br><b>' + E(m.h.besteedbaar) + '</b><br>' + (m.s.verschil < 0 ? 'Tekort' : 'Ruimte') + ' t.o.v. je doel<br><b>' + E(Math.abs(m.s.verschil) / 12) + ' per maand</b>' : '')) + (m.regels ? '' : '<div class="muted" style="font-size:9pt">per jaar</div>') + '</div></div>';
     }).join('');
+    var levensR = (R.levens || []).length ? '<h3 style="margin-top:8mm">En als het tegenzit?</h3><p class="muted">Scenario\'s op basis van je eigen gegevens. Ze tellen niet mee in je cijfer, behalve een erg krap inkomen bij overlijden.</p>' + R.levens.map(function (l) {
+      return '<div class="rm"><div><h3>' + l.titel + ' — cijfer ' + l.s.cijfer + '</h3><p>' + l.tekst + '</p></div><div class="rbox">Netto inkomen (schatting)<br><b>' + E(l.h.netto) + '</b><br>Besteedbaar na vaste lasten<br><b>' + E(l.h.besteedbaar) + '</b><br>' + (l.s.verschil < 0 ? 'Tekort' : 'Ruimte') + ' t.o.v. het doel<br><b>' + E(Math.abs(l.s.verschil) / 12) + ' per maand</b><div class="muted" style="font-size:9pt">per jaar</div></div></div>';
+    }).join('') : '';
     var tijdlijn = R.momenten.map(function (m) { return '<div><b>' + PC.datum(m.datum) + '</b><br>(' + PC.leeftijdTekst(m.leeftijd) + ')<br><span class="muted">' + m.titel + '</span></div>'; }).join('');
     return '<!doctype html><html lang="nl"><head><meta charset="utf-8"><title>Jouw pensioen. Nu en later — ' + naam + '</title><link rel="stylesheet" href="' + css + '">' +
       '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap"><meta name="color-scheme" content="light">' +
@@ -282,7 +335,7 @@
         '<h3>Jouw Pensioencijfer is een ' + R.cijfer + '</h3><p>' + oordeel(R.cijfer) + '</p><h3>Zo is het cijfer berekend</h3>' + calcHTML(R) +
         '<h3>Belangrijke momenten</h3><div class="tl">' + tijdlijn + '</div>') +
       sec(2, 'Jouw gegevens', gegevensHTML(S, 'h3')) +
-      sec(3, 'Belangrijke momenten', '<p class="notice">Bedragen zijn per jaar, in euro\'s van nu. ' + (R.doelSoort === 'netto' ? 'Het doel is je gewenste netto inkomen van ' + E(R.doel / 12) + ' per maand (' + E(R.doel) + ' per jaar).' : 'Het doel is ' + Math.round(R.doelFactor * 100) + '% van je huidige besteedbare inkomen (' + E(R.besteedbaarNu) + ' per jaar) = ' + E(R.doel) + ' per jaar.') + '</p>' + momentenR) +
+      sec(3, 'Belangrijke momenten', '<p class="notice">Bedragen zijn per jaar, in euro\'s van nu. ' + (R.doelSoort === 'netto' ? 'Het doel is je gewenste netto inkomen van ' + E(R.doel / 12) + ' per maand (' + E(R.doel) + ' per jaar).' : 'Het doel is ' + Math.round(R.doelFactor * 100) + '% van je huidige besteedbare inkomen (' + E(R.besteedbaarNu) + ' per jaar) = ' + E(R.doel) + ' per jaar.') + '</p>' + momentenR + levensR) +
       sec(4, 'Wat je van plan bent', (S.plan ? '<p>In de Pensioencijfer tool gaf je zelf aan dat je van plan bent om:</p><p class="quote">' + esc(S.plan) + '</p>' : '') +
         ((S.acties || []).length ? '<h3>Wat je nu gaat doen</h3><ul class="checklist">' + S.acties.map(function (a) { return '<li>' + esc(a) + '</li>'; }).join('') + '</ul>' : '') +
         '<div class="cols"><h3>Mogelijkheden die je overweegt</h3>' + (S.overwogen.length ? S.overwogen.map(function (o) { return '<h4>' + o + '</h4><p>' + (uitleg[o] || '') + '</p>'; }).join('') : '<p class="muted">Geen opgegeven.</p>') +
@@ -303,8 +356,13 @@
 
   function openRapport() {
     var w = window.open('', '_blank');
-    if (!w) { alert('Je browser blokkeert pop-ups. Sta pop-ups toe voor deze site om het rapport te openen.'); return; }
-    w.document.open(); w.document.write(rapportHTML(kopie(S), R)); w.document.close();
+    var html = rapportHTML(kopie(S), R);
+    if (!w) { // pop-up geblokkeerd: bied het rapport aan als bestand
+      try { var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([html], { type: 'text/html' })); a.download = 'pensioenrapport.html'; document.body.appendChild(a); a.click(); a.remove(); }
+      catch (e) { alert('Je browser blokkeert pop-ups. Sta pop-ups toe voor deze site om het rapport te openen.'); }
+      return;
+    }
+    w.document.open(); w.document.write(html); w.document.close();
     setTimeout(function () { try { w.focus(); w.print(); } catch (e) {} }, 600);
   }
   /* ---------- vervolgacties vóór het downloaden ---------- */
@@ -350,11 +408,15 @@
         var a = t.getAttribute('data-act');
         if (a === 'volgende') volgende();
         if (a === 'vorige') vorige();
-        if (a === 'handmatig') { S = leeg(); vulFormulier(); toon(1); }
-        if (a === 'voorbeeld') { S = kopie(PC.VOORBEELD); S.adres = ''; vulFormulier(); toon(7); }
-        if (a === 'bewerk') toon(1);
+        if (a === 'handmatig') { STAPPEN = HAND; S = leeg(); vulFormulier(); toon(1); }
+        if (a === 'voorbeeld') { STAPPEN = HAND; S = kopie(PC.VOORBEELD); S.adres = ''; vulFormulier(); toon(7); }
+        if (a === 'bewerk') { STAPPEN = HAND; toon(1); }
+        if (a === 'drie-vragen') drieVragen();
+        if (a === 'sub-volgende') { if (sub < 2) { sub++; toon('ophalen'); } else if (opgehaald) toon('wensen'); }
+        if (a === 'sub-vorige') { if (sub > 0) { sub--; toon('ophalen'); } else toon('welkom'); }
+        if (a === 'ophalen') ophalen();
         if (a === 'rapport') vraagActies();
-        if (a === 'opnieuw') { S = leeg(); vulFormulier(); toon(0); }
+        if (a === 'opnieuw') { STAPPEN = HAND; S = leeg(); vulFormulier(); toon(0); }
         if (a === 'add-v') { lees('vermogen', true); S.verplichtingen.push({ soort: 'Studieschuld' }); renderVerplichtingen(); }
         if (a === 'add-r') { lees('vermogen', true); S.lijfrentes.push({}); renderLijfrentes(); }
         if (a === 'add-l') { lees('woning', true); S.leningdelen.push({ vorm: 'annuitair' }); renderLeningdelen(); }
@@ -372,12 +434,15 @@
     $('#login-form').addEventListener('submit', function (e) {
       e.preventDefault(); wisFouten(e.target);
       var c = v('contract').toUpperCase(), k = v('code').toUpperCase();
-      if (c === 'Z01' && k === 'DEMO') { S = kopie(PC.VOORBEELD); vulFormulier(); toon(7); return; }
+      if (c === 'Z01' && k === 'DEMO') { STAPPEN = DEMO; sub = 0; opgehaald = false; S = leeg(); vulFormulier(); toon('welkom'); return; }
       fout('code', 'Deze combinatie is niet bekend. Inloggen werkt alleen met een brief van je pensioenuitvoerder. Probeer de demo: contractnummer Z01, toegangscode DEMO.');
     });
     $('#per').addEventListener('change', function (e) { perMaand = e.target.value === 'maand'; renderResultaat(); });
     $('#afspraak').addEventListener('submit', afspraak);
     initDialogen();
+    $('#vragen-verder').addEventListener('click', naVragen);
+    var A = null; try { A = JSON.parse(sessionStorage.getItem('pc-adviseur') || 'null'); } catch (e2) { A = null; }
+    var ab = $('#adv-banner'); if (ab && A) { ab.innerHTML = '<div class="card plain"><b>Adviseursrapport</b><br>Het rapport komt op naam van ' + esc(A.bedrijf || A.naam) + '. <a href="../voor-pensioenadviseurs/#eigen-rapport">Gegevens wijzigen</a></div>'; }
     vulFormulier();
     if (/[?&]voorbeeld/.test(location.search)) { S = kopie(PC.VOORBEELD); vulFormulier(); toon(8); } else toon(0);
   });

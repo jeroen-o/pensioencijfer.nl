@@ -246,3 +246,16 @@ dialog.dlg::backdrop{background:rgba(1,1,1,.6)}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .theme-btn{display:none}
 @media print{.site-header,.site-footer,.side,.stepnav,.no-print{display:none!important}.tool-main{clip-path:none}}
+
+/* demo-stappen */
+.stepper{display:flex;list-style:none;padding:0;margin:0 0 30px}
+.stepper li{flex:1 1 0;min-width:0;text-align:center;font-size:13px;font-weight:600;color:#5F6670;position:relative;padding-top:40px;line-height:1.25}
+.stepper li span{display:block;padding:0 4px;overflow-wrap:anywhere}
+.stepper li::before{content:"";position:absolute;top:15px;left:-50%;width:100%;height:2px;background:var(--lijn)}
+.stepper li:first-child::before{display:none}
+.stepper li::after{content:"";position:absolute;top:0;left:50%;transform:translateX(-50%);width:30px;height:30px;box-sizing:border-box;background:#fff;border:2px solid var(--lijn);border-radius:50%;z-index:1}
+.stepper li.cur{color:var(--k)}.stepper li.cur::after{background:var(--geel);border-color:var(--k)}
+.stepper li.done::after{background:var(--k);border-color:var(--k);content:"✓";color:#fff;font-size:15px;line-height:26px}
+.stepper li.done::before,.stepper li.cur::before{background:var(--k)}
+@media(max-width:600px){.stepper li{font-size:10.5px}}
+#dlg-vragen fieldset{margin-bottom:14px}

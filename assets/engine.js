@@ -15,6 +15,9 @@
     ouderenkorting: { max: 2067, grens: 46002, afbouw: 0.15, alleenstaand: 540 },
     // inkomensafhankelijke bijdrage Zvw (laag tarief) over pensioen, AOW en lijfrente; bij loon betaalt de werkgever
     zvw: { perc: 0.0485, max: 79409 },
+    // arbeidsongeschiktheid (indicatief): 70% van het loon tot het maximum premieloon; na de loongerelateerde periode kan de uitkering lager worden
+    ao: { perc: 0.70, maxLoon: 79409 },
+    renteScenario: 0.02, // einde rentevaste periode: scenario met 2 procentpunt hogere rente
     // AOW bruto per jaar incl. vakantiegeld, bedragen SVB per 1 januari 2026: (1.637,57 + 106,55) x 12 en (1.122,12 + 76,10) x 12
     aow: { alleenstaand: 20929, samenwonend: 14379 },
     maxAftrekTarief: 0.3756,
@@ -102,7 +105,7 @@
     var h = heffing(bruto, aowG);
     var k = ahk(bruto, aowG) + arbeidskorting(loon) * (aowG ? NORMEN.ahk.maxAOW / NORMEN.ahk.max : 1) + (aowG ? ouderenkorting(bruto) + (opt.alleenstaand ? NORMEN.ouderenkorting.alleenstaand : 0) : 0);
     // heffingskortingen zijn niet hoger dan de verschuldigde heffing
-    var bel = Math.max(0, h - k), z = zvw(bruto - loon);
+    var bel = Math.max(0, h - k), z = opt.geenZvw ? 0 : zvw(bruto - loon);
     return { bruto: bruto, belasting: bel, zvw: z, netto: bruto - bel - z };
   }
   function netto(bruto, opt) { return bruto > 0 ? nettoDetail(bruto, opt).netto : 0; }
@@ -184,8 +187,17 @@
       var a = persoonsInkomen(p1, d, !!p2 && !opties.overleden), b = p2 && !opties.overleden ? persoonsInkomen(p2, d, true) : null;
       if (opties.overleden === 'jij') { a = { bruto: 0, netto: 0, fase: 'overleden' }; b = persoonsInkomen(p2, d, false); var nab = parseEuro(input.jij.nabestaanden); var loonB = b.fase === 'werk' ? b.bruto : 0; b.bruto += nab; b.netto = netto(b.bruto, { aowGerechtigd: b.fase === 'pensioen', arbeid: loonB, alleenstaand: true }); }
       if (opties.overleden === 'partner') { a = persoonsInkomen(p1, d, false); var nab2 = parseEuro(input.partner.nabestaanden); var loonA = a.fase === 'werk' ? a.bruto : 0; a.bruto += nab2; a.netto = netto(a.bruto, { aowGerechtigd: a.fase === 'pensioen', arbeid: loonA, alleenstaand: true }); b = null; }
-      var gepensioneerd = a.fase !== 'werk' && (!b || b.fase !== 'werk');
-      var vj = (a.fase !== 'werk' || (b && b.fase !== 'werk')) ? vermogenJ : 0;
+      function aoUitkering(p) { var u = NORMEN.ao.perc * Math.min(p.inkomen, NORMEN.ao.maxLoon); return { bruto: u, netto: netto(u, { geenZvw: true }), fase: 'ao', label: 'uitkering bij arbeidsongeschiktheid (bruto)' }; }
+      if (opties.ao === 'jij' && a.fase === 'werk') a = aoUitkering(p1);
+      if (opties.ao === 'partner' && b && b.fase === 'werk') b = aoUitkering(p2);
+      if (opties.gescheiden && p2) {
+        // pensioenverdeling bij scheiding (indicatief): de helft van elkaars ouderdomspensioen; het deel van de partner gaat in op diens AOW-datum
+        var half = Object.assign({}, p1, { pensioen: 0.5 * p1.pensioen + (d >= aowDatum(p2.geb) ? 0.5 * p2.pensioen : 0), opgebouwd: 0 });
+        a = persoonsInkomen(half, d, false); b = null;
+      }
+      function werkt(x) { return x.fase === 'werk' || x.fase === 'ao'; }
+      var gepensioneerd = !werkt(a) && (!b || !werkt(b));
+      var vj = (!werkt(a) || (b && !werkt(b))) ? vermogenJ : 0;
       var nettoTot = a.netto + (b ? b.netto : 0) + vj;
       var lasten = lastenOp(data, d);
       return { jij: a, partner: b, vermogen: vj, netto: nettoTot, bruto: a.bruto + (b ? b.bruto : 0), lasten: lasten.jaar, lastenRegels: lasten.regels, besteedbaar: nettoTot - lasten.jaar, gepensioneerd: gepensioneerd };
@@ -232,11 +244,23 @@
     }
     data.leningdelen.forEach(function (l, i) {
       var ea = parseDatum(l.eindeAftrek), ed = parseDatum(l.einddatum);
-      if (ea && ea > nu) {
-        var hE = huishouden(ea), sE = scoor(hE), naPensioen = ea >= stop1;
-        var afgelost = ed && ed <= ea && l.vorm !== 'aflossingsvrij';
-        momenten.push({ id: 'aftrek' + i, datum: ea, leeftijd: leeftijdOp(p1.geb, ea), titel: afgelost ? 'Hypotheek afgelost' : 'Einde hypotheekrenteaftrek', telt: naPensioen, h: hE, s: sE,
-          tekst: afgelost ? 'Je (annuïtaire of lineaire) leningdeel is aan het einde van de looptijd afgelost. Je woonlasten dalen flink.' : 'Na 30 jaar stopt de hypotheekrenteaftrek. Je netto maandlasten stijgen dan, terwijl je bruto maandbedrag gelijk blijft.', bruto: hE.bruto, nettoBedrag: hE.netto });
+      var lost = l.vorm !== 'aflossingsvrij', er = parseDatum(l.eindeRvp);
+      if (er && er > nu && (!ed || er < ed) && l.schuld) {
+        var mndR = ed ? Math.max(1, Math.round((ed - er) / (30.44 * 864e5))) : 360, dr = NORMEN.renteScenario;
+        var extra = l.vorm === 'annuitair' ? annuiteit(l.schuld, l.rente + dr, mndR) - annuiteit(l.schuld, l.rente, mndR) : l.schuld * dr / 12;
+        momenten.push({ id: 'rvp' + i, datum: er, leeftijd: leeftijdOp(p1.geb, er), titel: 'Einde rentevaste periode', info: true,
+          tekst: 'Je rentevaste periode loopt af. Je krijgt dan een nieuwe rente en je maandlasten kunnen stijgen of dalen. Ligt dit moment vlak voor of na je pensioen? Dan is het extra belangrijk om op tijd te kijken wat je kunt dragen.',
+          regels: [['Huidige rente', pct(l.rente, 2)], ['Schuld (nu)', euro(l.schuld)], ['Extra bruto maandlast als de rente dan ' + Math.round(dr * 100) + ' procentpunt hoger is', euro(extra) + ' per maand']], bruto: null, nettoBedrag: null });
+      }
+      if (ea && ea > nu && !(lost && ed && ed <= ea)) {
+        var hE = huishouden(ea), sE = scoor(hE);
+        momenten.push({ id: 'aftrek' + i, datum: ea, leeftijd: leeftijdOp(p1.geb, ea), titel: 'Einde hypotheekrenteaftrek', telt: ea >= stop1, h: hE, s: sE,
+          tekst: 'Na 30 jaar stopt de hypotheekrenteaftrek. Je netto maandlasten stijgen dan, terwijl je bruto maandbedrag gelijk blijft.', bruto: hE.bruto, nettoBedrag: hE.netto });
+      }
+      if (lost && ed && ed > nu && l.maand) {
+        var hL = huishouden(ed), sL = scoor(hL);
+        momenten.push({ id: 'afgelost' + i, datum: ed, leeftijd: leeftijdOp(p1.geb, ed), titel: 'Einde looptijd: hypotheek afgelost', telt: ed >= stop1, h: hL, s: sL,
+          tekst: 'Je leningdeel is aan het einde van de looptijd afgelost. Je woonlasten dalen flink.', bruto: hL.bruto, nettoBedrag: hL.netto });
       }
       if (ed && ed > nu && l.vorm === 'aflossingsvrij') {
         momenten.push({ id: 'eind' + i, datum: ed, leeftijd: leeftijdOp(p1.geb, ed), titel: 'Einde looptijd aflossingsvrij leningdeel', waarschuwing: true,
@@ -250,9 +274,15 @@
       var dL = new Date(Math.max(aow1, nu));
       var hOj = huishouden(dL, { overleden: 'jij' }), sOj = scoor(hOj, { alleen: true });
       var hOp = huishouden(dL, { overleden: 'partner' }), sOp = scoor(hOp, { alleen: true });
-      levens.push({ id: 'ovl-jij', titel: 'Als jij overlijdt (na pensionering)', h: hOj, s: sOj, tekst: 'Je partner houdt het eigen pensioen, krijgt AOW voor een alleenstaande en eventueel nabestaandenpensioen. De vaste lasten blijven meestal gelijk. Voor een alleenstaande rekenen we met 73% van jullie doel.' });
-      levens.push({ id: 'ovl-partner', titel: 'Als je partner overlijdt (na pensionering)', h: hOp, s: sOp, tekst: 'Je houdt je eigen pensioen, krijgt AOW voor een alleenstaande en eventueel nabestaandenpensioen. Voor een alleenstaande rekenen we met 73% van jullie doel.' });
+      levens.push({ id: 'ovl-jij', datum: dL, titel: 'Als jij overlijdt (na pensionering)', h: hOj, s: sOj, tekst: 'Je partner houdt het eigen pensioen, krijgt AOW voor een alleenstaande en eventueel nabestaandenpensioen. De vaste lasten blijven meestal gelijk. Voor een alleenstaande rekenen we met 73% van jullie doel.' });
+      levens.push({ id: 'ovl-partner', datum: dL, titel: 'Als je partner overlijdt (na pensionering)', h: hOp, s: sOp, tekst: 'Je houdt je eigen pensioen, krijgt AOW voor een alleenstaande en eventueel nabestaandenpensioen. Voor een alleenstaande rekenen we met 73% van jullie doel.' });
+      var hG = huishouden(dL, { gescheiden: true }), sG = scoor(hG, { alleen: true });
+      levens.push({ id: 'scheiding', datum: dL, titel: 'Als jullie uit elkaar gaan', h: hG, s: sG, tekst: 'Bij een scheiding (huwelijk of geregistreerd partnerschap) wordt het ouderdomspensioen dat tijdens de relatie is opgebouwd in de regel gelijk verdeeld. We rekenen met de helft van elkaars pensioen, AOW voor een alleenstaande en gaan ervan uit dat jij de vaste lasten blijft dragen. Woon je samen zonder huwelijk of partnerschap? Dan is er geen automatische verdeling.' });
     }
+    // life event: arbeidsongeschiktheid (alleen zolang je werkt)
+    var tAO = ' Je krijgt dan ongeveer 70% van je loon (tot het maximum). Na de eerste periode kan de uitkering lager worden en je bouwt meestal minder pensioen op. Een aanvulling via je werkgever of een eigen verzekering is niet meegerekend.';
+    if (p1.inkomen > 0 && nu < stop1) { var hW = huishouden(nu, { ao: 'jij' }); levens.push({ id: 'ao-jij', datum: nu, titel: 'Als jij arbeidsongeschikt raakt', h: hW, s: scoor(hW), tekst: 'Stel dat je nu volledig arbeidsongeschikt raakt.' + tAO }); }
+    if (p2 && p2.inkomen > 0 && nu < (p2.stopDatum || aowDatum(p2.geb))) { var hW2 = huishouden(nu, { ao: 'partner' }); levens.push({ id: 'ao-partner', datum: nu, titel: 'Als je partner arbeidsongeschikt raakt', h: hW2, s: scoor(hW2), tekst: 'Stel dat je partner nu volledig arbeidsongeschikt raakt.' + tAO }); }
     momenten.sort(function (a, b) { return a.datum - b.datum; });
 
     var tellend = momenten.filter(function (m) { return m.telt; });
@@ -265,7 +295,7 @@
     var restschuld = data.leningdelen.filter(function (l) { var e = parseDatum(l.einddatum); return l.vorm === 'aflossingsvrij' && e && e > nu; })
       .reduce(function (s, l) { return s + l.schuld; }, 0);
     if (restschuld > vermogen) correcties.push({ d: -1, t: 'Je aflossingsvrije hypotheek (' + euro(restschuld) + ') is hoger dan je eigen geld en verwachte kapitaal (' + euro(vermogen) + ').' });
-    if (levens.some(function (l) { return l.s.cijfer <= 4; })) correcties.push({ d: -1, t: 'Bij overlijden van jou of je partner wordt het inkomen van de achterblijver erg krap.' });
+    if (levens.some(function (l) { return /^ovl/.test(l.id) && l.s.cijfer <= 4; })) correcties.push({ d: -1, t: 'Bij overlijden van jou of je partner wordt het inkomen van de achterblijver erg krap.' });
     if (vermogen >= B0 && !restschuld) correcties.push({ d: +1, t: 'Je hebt een financiële buffer van minstens één jaar besteedbaar inkomen (' + euro(vermogen) + ').' });
     var totaalCorr = correcties.reduce(function (s, c) { return s + c.d; }, 0);
     var cijfer = Math.max(1, Math.min(10, basis + totaalCorr));
@@ -287,7 +317,7 @@
     return o;
   }
   function prepLening(l) {
-    var o = { schuld: parseEuro(l.schuld), rente: parsePct(l.rente), vorm: l.vorm || 'annuitair', einddatum: l.einddatum, eindeAftrek: l.eindeAftrek, maand: parseEuro(l.maand) };
+    var o = { schuld: parseEuro(l.schuld), rente: parsePct(l.rente), vorm: l.vorm || 'annuitair', einddatum: l.einddatum, eindeAftrek: l.eindeAftrek, eindeRvp: l.eindeRvp, maand: parseEuro(l.maand) };
     if (!o.maand && o.schuld) {
       var e = parseDatum(o.einddatum), n = e ? Math.max(1, Math.round((e - new Date()) / (30.44 * 864e5))) : 360;
       o.maand = o.vorm === 'aflossingsvrij' ? o.schuld * o.rente / 12 : annuiteit(o.schuld, o.rente, n);
@@ -327,7 +357,7 @@
       { soort: 'Private lease', maand: 300, einddatum: '2028-01-01' }
     ],
     woningwaarde: 425000,
-    leningdelen: [{ schuld: 200000, rente: '2,00', vorm: 'annuitair', maand: 1050, einddatum: '2053-02-01', eindeAftrek: '2053-02-01' }],
+    leningdelen: [{ schuld: 200000, rente: '2,00', vorm: 'annuitair', maand: 1050, einddatum: '2053-02-01', eindeAftrek: '2053-02-01', eindeRvp: '2031-02-01' }],
     plan: 'Een bed & breakfast beginnen in Italië',
     overwogen: ['Sparen of beleggen voor later', 'Huis verkopen of kleiner wonen']
   };
