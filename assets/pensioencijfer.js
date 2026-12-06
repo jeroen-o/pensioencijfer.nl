@@ -225,8 +225,8 @@
     }).join('');
     var tijdlijn = R.momenten.map(function (m) { return '<div><b>' + PC.datum(m.datum) + '</b><br>(' + PC.leeftijdTekst(m.leeftijd) + ')<br><span class="muted">' + m.titel + '</span></div>'; }).join('');
     return '<!doctype html><html lang="nl"><head><meta charset="utf-8"><title>Jouw pensioen. Nu en later — ' + naam + '</title><link rel="stylesheet" href="' + css + '">' +
-      '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;800;900&display=swap"><meta name="color-scheme" content="light">' +
-      '<style>:root{color-scheme:light}body{background:#fff!important;color:#010101!important;font-family:Montserrat,Arial,sans-serif;font-size:10.5pt;line-height:1.5}h1,h2,h3{color:#010101;font-weight:900}' +
+      '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap"><meta name="color-scheme" content="light">' +
+      '<style>:root{color-scheme:light}body{background:#fff!important;color:#010101!important;font-family:Roboto,Arial,sans-serif;font-size:10.5pt;line-height:1.5}h1,h2,h3{color:#010101;font-weight:900}' +
       '.notice{background:#FFF6CC!important;color:#010101!important;border-left:6px solid #FFD31C;padding:12px 16px}.notice.afm{border-left-color:#E5486B}.card,.card.geel{background:#FFF6CC!important;color:#010101!important;border:0;clip-path:polygon(18px 0,100% 0,100% 100%,0 100%,0 18px);padding:18px}.card *{color:#010101!important}.muted{color:#5F6670!important}' +
       'table{border-collapse:collapse;width:100%}td,th{color:#010101}.amounts b,.kv b{color:#010101}.pg{page-break-after:always;padding:18mm 16mm;min-height:250mm;position:relative}.pg:last-child{page-break-after:auto}' +
       '.cover{background:#FFD31C;color:#000;display:flex;flex-direction:column;justify-content:space-between}.cover h1{font-size:44pt;line-height:1}.nr{display:inline-grid;place-items:center;width:34px;height:34px;background:#FFD31C;clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%);font-size:14pt}' +
