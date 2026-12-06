@@ -1,0 +1,27 @@
+# Pensioencijfer.nl
+
+> Pensioencijfer.nl is een gratis pensioencheck van Blinqx Verzekering & Hypotheek (Amsterdam). Je krijgt een pensioencijfer van 1 tot 10 dat laat zien of je na je pensioen je levensstijl kunt voortzetten: wat houd je netto over na vaste lasten (wonen, schulden), vergeleken met nu en met je eigen doel. De check rekent in de browser en slaat geen gegevens op. Het is een indicatie, geen advies (Wft). Winnaar KPS Hackathon 2024 (Kring van Pensioenspecialisten). Zusterproduct van Hypotheekcijfer.nl.
+
+## Belangrijkste feiten
+- Uitkomst: pensioencijfer 1–10, per moment en bij overlijden, plus een persoonlijk rapport "Jouw pensioen. Nu en later".
+- Momenten: 5 jaar voor de AOW (eerder stoppen), AOW-leeftijd, AOW-leeftijd partner, einde hypotheekrenteaftrek of hypotheek afgelost, einde aflossingsvrije hypotheek.
+- Berekening: basiscijfer = laagste moment na pensioen; correcties voor doorlopende schulden, aflossingsvrije schuld groter dan vermogen, situatie bij overlijden (−1) en een buffer (+1).
+- Normen: indicatieve fiscale normen 2026; AOW-leeftijd 67 jaar, 67 jaar en 3 maanden voor geboren vanaf 1961; eerder stoppen −6,5% per jaar.
+- Doelgroepen: deelnemers/consumenten, pensioenadviseurs (rapport op eigen naam), pensioenfondsen en pensioenuitvoerders (uitnodigingsbrief, rapportages).
+- Gegevens ophalen via Ockto of documenten uploaden: alleen voor professionals met een Blinqx-account. Partners: Akkermans FinteQX, FinRust, Ockto, Hyarchis.
+- Tarieven voor organisaties: op aanvraag. Contact: 020 - 758 21 11, Hullenbergweg 109, 1101 CL Amsterdam.
+
+## Pagina's
+- [Home](https://pensioencijfer.nl/)
+- [Bepaal je pensioencijfer](https://pensioencijfer.nl/bepaal-je-pensioencijfer/)
+- [Voor deelnemers](https://pensioencijfer.nl/voor-deelnemers/)
+- [Voor adviseurs](https://pensioencijfer.nl/voor-pensioenadviseurs/)
+- [Voor pensioenuitvoerders](https://pensioencijfer.nl/voor-pensioenuitvoerders/)
+- [Use cases](https://pensioencijfer.nl/voor-pensioenuitvoerders/use-cases/)
+- [Tools](https://pensioencijfer.nl/tools/)
+- [Demo](https://pensioencijfer.nl/demo/)
+- [In de pers](https://pensioencijfer.nl/in-de-pers/)
+- [Contact](https://pensioencijfer.nl/contact/)
+- [Privacy & disclaimer](https://pensioencijfer.nl/privacy-en-disclaimer/)
+- [Voorbeeldrapport](https://pensioencijfer.nl/voorbeeldrapport/)
+- [Voorbeeldbrief](https://pensioencijfer.nl/voorbeeldbrief/)

@@ -1,3 +1,5 @@
 User-agent: *
 Allow: /
+Disallow: /voor-adviseurs/
+
 Sitemap: https://pensioencijfer.nl/sitemap.xml

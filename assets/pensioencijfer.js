@@ -206,6 +206,9 @@
     var css = document.querySelector('link[href*="site.css"]').href;
     var naam = S.jij.naam || 'deelnemer';
     var vandaag = PC.datum(new Date());
+    var A = null; try { A = JSON.parse(sessionStorage.getItem('pc-adviseur') || 'null'); } catch (e) { A = null; }
+    var merk = A ? (A.logo ? '<img src="' + A.logo + '" alt="' + esc(A.bedrijf) + '" style="max-height:60px;max-width:220px">' : esc(A.bedrijf)) : LOGO + ' PENSIOENCIJFER';
+    var door = A ? 'Opgesteld door ' + esc(A.naam) + ', ' + esc(A.bedrijf) : 'Pensioencijfer is een oplossing van Blinqx Verzekering &amp; Hypotheek';
     var overw = ['Sparen of beleggen voor later', 'Jaarruimte benutten (lijfrente)', 'Langer doorwerken of deeltijdpensioen', 'Huis verkopen of kleiner wonen', 'Aflossen op je hypotheek', 'Pensioenkeuzes (hoog-laag, uitruil)'];
     var uitleg = {
       'Sparen of beleggen voor later': 'Het voordeel van sparen en beleggen is dat je flexibel blijft. Je bepaalt zelf wanneer je het geld gebruikt. Beleggen kent risico\'s: de waarde kan dalen.',
@@ -222,12 +225,15 @@
     }).join('');
     var tijdlijn = R.momenten.map(function (m) { return '<div><b>' + PC.datum(m.datum) + '</b><br>(' + PC.leeftijdTekst(m.leeftijd) + ')<br><span class="muted">' + m.titel + '</span></div>'; }).join('');
     return '<!doctype html><html lang="nl"><head><meta charset="utf-8"><title>Jouw pensioen. Nu en later — ' + naam + '</title><link rel="stylesheet" href="' + css + '">' +
-      '<style>body{background:#fff;color:#1D2632;font-size:11pt}.pg{page-break-after:always;padding:18mm 16mm;min-height:250mm;position:relative}.pg:last-child{page-break-after:auto}' +
-      '.cover{background:#FFCD00;color:#000;display:flex;flex-direction:column;justify-content:space-between}.cover h1{font-size:44pt;line-height:1}.nr{display:inline-grid;place-items:center;width:34px;height:34px;background:#FFCD00;clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%);font-size:14pt}' +
-      '.rm{display:grid;grid-template-columns:1.3fr 1fr;gap:18px;margin-bottom:18px;break-inside:avoid}.rbox{background:#FFF5CC;padding:14px}.tl{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;border-top:4px solid #FFCD00;padding-top:10px;font-size:9.5pt}' +
+      '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;800;900&display=swap"><meta name="color-scheme" content="light">' +
+      '<style>:root{color-scheme:light}body{background:#fff!important;color:#010101!important;font-family:Montserrat,Arial,sans-serif;font-size:10.5pt;line-height:1.5}h1,h2,h3{color:#010101;font-weight:900}' +
+      '.notice{background:#FFF6CC!important;color:#010101!important;border-left:6px solid #FFD31C;padding:12px 16px}.notice.afm{border-left-color:#E5486B}.card,.card.geel{background:#FFF6CC!important;color:#010101!important;border:0;clip-path:polygon(18px 0,100% 0,100% 100%,0 100%,0 18px);padding:18px}.card *{color:#010101!important}.muted{color:#5F6670!important}' +
+      'table{border-collapse:collapse;width:100%}td,th{color:#010101}.amounts b,.kv b{color:#010101}.pg{page-break-after:always;padding:18mm 16mm;min-height:250mm;position:relative}.pg:last-child{page-break-after:auto}' +
+      '.cover{background:#FFD31C;color:#000;display:flex;flex-direction:column;justify-content:space-between}.cover h1{font-size:44pt;line-height:1}.nr{display:inline-grid;place-items:center;width:34px;height:34px;background:#FFD31C;clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%);font-size:14pt}' +
+      '.rm{display:grid;grid-template-columns:1.3fr 1fr;gap:18px;margin-bottom:18px;break-inside:avoid}.rbox{background:#FFF5CC;padding:14px}.tl{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;border-top:4px solid #FFD31C;padding-top:10px;font-size:9.5pt}' +
       '.cols{columns:2;column-gap:24px}.cols h3{break-after:avoid}.cols p{break-inside:avoid}.kv td{padding:3px 8px}.scale span.on::before{width:36px;height:36px}.foot{position:absolute;bottom:10mm;left:16mm;right:16mm;font-size:8pt;color:#777}' +
       '.toc li{font-size:16pt;font-weight:700;margin:6px 0}@page{size:A4;margin:0}@media screen{.pg{max-width:210mm;margin:0 auto 20px;box-shadow:0 0 0 1px #ddd}}</style></head><body>' +
-      '<section class="pg cover"><div style="display:flex;align-items:center;gap:10px;font-weight:900;font-size:18pt">' + LOGO + ' PENSIOENCIJFER</div><div><h1>Jouw pensioen.<br>Nu en later</h1><p style="font-size:14pt">Persoonlijk rapport voor ' + naam + ' · ' + vandaag + '</p></div><div style="font-size:9pt">Pensioencijfer is een oplossing van Blinqx Verzekering &amp; Hypotheek</div></section>' +
+      '<section class="pg cover"><div style="display:flex;align-items:center;gap:10px;font-weight:900;font-size:18pt">' + merk + '</div><div><h1>Jouw pensioen.<br>Nu en later</h1><p style="font-size:14pt">Persoonlijk rapport voor ' + naam + ' · ' + vandaag + '</p></div><div style="font-size:9pt">' + door + '</div></section>' +
       '<section class="pg"><h2>Wat lees je in dit rapport</h2><ol class="toc"><li>Samenvatting</li><li>Jouw gegevens</li><li>Belangrijke momenten</li><li>Wat je van plan bent</li><li>Goed om te weten</li><li>Contact</li></ol></section>' +
       sec(1, 'Samenvatting', '<p>De betaalbaarheid van je pensioen scoort een: <b>' + R.cijfer + '</b></p><div class="scale">' + scaleHTML(R.cijfer) + '</div><p class="muted">De score is gebaseerd op de gegevens die je hebt ingevuld in de Pensioencijfer tool en de normen van ' + PC.NORMEN.jaar + '.</p>' +
         '<h3>Jouw Pensioencijfer is een ' + R.cijfer + '</h3><p>' + oordeel(R.cijfer) + '</p><h3>Zo is het cijfer berekend</h3>' + document.getElementById('res-calc').innerHTML +
@@ -244,12 +250,12 @@
         '<h3>Hypotheek en pensioen</h3><p>Op de einddatum van een aflossingsvrije hypotheek moet je de schuld volledig aflossen. Hypotheekrente is maximaal 30 jaar aftrekbaar. Ga je binnen 10 jaar met pensioen? Dan kijkt een geldverstrekker naar je pensioeninkomen, waardoor je meestal minder kunt lenen.</p>' +
         '<h3>Belasting</h3><p>Vanaf je AOW-leeftijd betaal je geen AOW-premie meer. Je netto inkomen is daardoor relatief hoger dan je bruto bedrag doet vermoeden. De netto bedragen zijn een schatting op basis van de tarieven van ' + PC.NORMEN.jaar + '.</p></div>' +
         '<p class="notice afm">Dit rapport is gebaseerd op de gegevens die je hebt ingevuld. We hebben die gegevens niet gecontroleerd. Dit is geen advies. Houd er rekening mee dat het rapport een momentopname is. Als je financiële situatie verandert, is het belangrijk dat je opnieuw naar je pensioen kijkt.</p>') +
-      sec(6, 'Contact', '<p>Meer uitleg nodig? Laat het ons weten.</p><div class="grid g3"><div class="card geel"><h3>Bellen</h3><p>Werkdagen 08:30–17:30<br><b>020 - 758 21 11</b></p></div><div class="card geel"><h3>Mailen</h3><p>Stuur je vraag via<br><b>pensioencijfer.nl/contact</b></p></div><div class="card geel"><h3>Advies</h3><p>Of neem contact op met je financieel adviseur.</p></div></div>' +
-        '<div class="foot">Pensioencijfer · Blinqx Verzekering &amp; Hypotheek · Hullenbergweg 109, 1101 CL Amsterdam · ' + vandaag + '</div>') +
+      (A ? sec(6, 'Contact', '<p>Meer uitleg nodig of je rapport bespreken? Neem contact op.</p><div class="card geel"><h3>' + esc(A.naam) + (A.functie ? ' · ' + esc(A.functie) : '') + '</h3><p><b>' + esc(A.bedrijf) + '</b><br>' + esc(A.adres) + ' ' + esc(A.plaats) + '<br>' + (A.tel ? 'T: ' + esc(A.tel) + '<br>' : '') + (A.mail ? 'E: ' + esc(A.mail) + '<br>' : '') + esc(A.web) + '</p></div>') + '<div class="foot">' + esc(A.bedrijf) + ' · ' + vandaag + '</div>' : sec(6, 'Contact', '<p>Meer uitleg nodig? Laat het ons weten.</p><div class="grid g3"><div class="card geel"><h3>Bellen</h3><p>Werkdagen 08:30–17:30<br><b>020 - 758 21 11</b></p></div><div class="card geel"><h3>Mailen</h3><p>Stuur je vraag via<br><b>pensioencijfer.nl/contact</b></p></div><div class="card geel"><h3>Advies</h3><p>Of neem contact op met je financieel adviseur.</p></div></div>' +
+        '<div class="foot">Pensioencijfer · Blinqx Verzekering &amp; Hypotheek · Hullenbergweg 109, 1101 CL Amsterdam · ' + vandaag + '</div>')) +
       '</body></html>';
   }
   function esc(s) { return String(s || '').replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
-  var LOGO = '<svg width="30" height="30" viewBox="0 0 100 100" aria-hidden="true"><path d="M25 3h50l25 47-25 47H25L0 50z" fill="#000"/><path d="M44 50l26 24-8 8-30-28z" fill="#FFCD00"/></svg>';
+  var LOGO = '<svg width="30" height="30" viewBox="0 0 100 100" aria-hidden="true"><path d="M25 3h50l25 47-25 47H25L0 50z" fill="#000"/><path d="M44 50l26 24-8 8-30-28z" fill="#FFD31C"/></svg>';
 
   function openRapport() {
     var w = window.open('', '_blank');

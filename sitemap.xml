@@ -1,14 +1,16 @@
-<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-<url><loc>https://pensioencijfer.nl/</loc></url>
-<url><loc>https://pensioencijfer.nl/bepaal-je-pensioencijfer/</loc></url>
-<url><loc>https://pensioencijfer.nl/tools/</loc></url>
-<url><loc>https://pensioencijfer.nl/voor-deelnemers/</loc></url>
-<url><loc>https://pensioencijfer.nl/voor-adviseurs/</loc></url>
-<url><loc>https://pensioencijfer.nl/voor-pensioenuitvoerders/</loc></url>
-<url><loc>https://pensioencijfer.nl/voor-pensioenuitvoerders/use-cases/</loc></url>
-<url><loc>https://pensioencijfer.nl/demo/</loc></url>
-<url><loc>https://pensioencijfer.nl/in-de-pers/</loc></url>
-<url><loc>https://pensioencijfer.nl/contact/</loc></url>
-<url><loc>https://pensioencijfer.nl/voorbeeldrapport/</loc></url><url><loc>https://pensioencijfer.nl/voorbeeldbrief/</loc></url>
-<url><loc>https://pensioencijfer.nl/privacy-en-disclaimer/</loc></url>
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<url><loc>https://pensioencijfer.nl/</loc><lastmod>2026-12-06</lastmod><priority>1.0</priority></url>
+<url><loc>https://pensioencijfer.nl/bepaal-je-pensioencijfer/</loc><lastmod>2026-12-06</lastmod><priority>0.9</priority></url>
+<url><loc>https://pensioencijfer.nl/voor-deelnemers/</loc><lastmod>2026-12-06</lastmod><priority>0.8</priority></url>
+<url><loc>https://pensioencijfer.nl/voor-pensioenadviseurs/</loc><lastmod>2026-12-06</lastmod><priority>0.8</priority></url>
+<url><loc>https://pensioencijfer.nl/voor-pensioenuitvoerders/</loc><lastmod>2026-12-06</lastmod><priority>0.8</priority></url>
+<url><loc>https://pensioencijfer.nl/voor-pensioenuitvoerders/use-cases/</loc><lastmod>2026-12-06</lastmod><priority>0.6</priority></url>
+<url><loc>https://pensioencijfer.nl/tools/</loc><lastmod>2026-12-06</lastmod><priority>0.8</priority></url>
+<url><loc>https://pensioencijfer.nl/demo/</loc><lastmod>2026-12-06</lastmod><priority>0.6</priority></url>
+<url><loc>https://pensioencijfer.nl/in-de-pers/</loc><lastmod>2026-12-06</lastmod><priority>0.6</priority></url>
+<url><loc>https://pensioencijfer.nl/contact/</loc><lastmod>2026-12-06</lastmod><priority>0.7</priority></url>
+<url><loc>https://pensioencijfer.nl/privacy-en-disclaimer/</loc><lastmod>2026-12-06</lastmod><priority>0.3</priority></url>
+<url><loc>https://pensioencijfer.nl/voorbeeldrapport/</loc><lastmod>2026-12-06</lastmod><priority>0.6</priority></url>
+<url><loc>https://pensioencijfer.nl/voorbeeldbrief/</loc><lastmod>2026-12-06</lastmod><priority>0.6</priority></url>
 </urlset>

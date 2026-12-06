@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 78" role="img" aria-label="Pensioencijfer.nl">
   <rect x="2" y="2" width="218" height="40" rx="13" fill="#000"/>
   <path d="M150 40 L168 40 L166 52 Z" fill="#000"/>
-  <text x="111" y="32" text-anchor="middle" font-family="Montserrat,Arial,sans-serif" font-weight="900" font-size="27" fill="#FFCD00" letter-spacing="-.3">Pensioencijfer</text>
+  <text x="111" y="32" text-anchor="middle" font-family="Montserrat,Arial,sans-serif" font-weight="900" font-size="27" fill="#FFD31C" letter-spacing="-.3">Pensioencijfer</text>
   <text x="222" y="34" font-family="Montserrat,Arial,sans-serif" font-weight="900" font-size="25" fill="#000">.nl</text>
   <circle cx="277" cy="10" r="7" fill="none" stroke="#000" stroke-width="1.6"/>
   <text x="277" y="13.5" text-anchor="middle" font-family="Arial,sans-serif" font-weight="700" font-size="9" fill="#000">R</text>
