@@ -154,7 +154,7 @@ details p{margin:10px 0 0}
 .foot-top{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;align-items:flex-start}
 .foot-top h2{color:var(--geel);font-size:30px;margin:0 0 6px}
 .foot-top .ln{width:30px;height:5px;background:#fff;margin:12px 0 16px}
-.foot-top .flogo{background:#fff;padding:8px 12px;border-radius:10px}
+.foot-top .flogo{display:block}
 .foot-top .flogo img{height:52px;width:auto}
 .foot-cols{display:grid;grid-template-columns:1fr 1fr 1fr;gap:28px;margin-top:40px}
 .foot-cols h4{color:var(--geel);font-size:12px;letter-spacing:.08em;text-transform:uppercase;margin:18px 0 8px}

@@ -20,17 +20,17 @@
       var bruto = PC.parseEuro(val(f, 'bruto')), aow = val(f, 'aow') === 'ja', samen = val(f, 'hh') === 'samen';
       if (!bruto && !aow) return err(f, 'Vul je bruto pensioen in.');
       var aowB = aow ? (samen ? PC.NORMEN.aow.samenwonend : PC.NORMEN.aow.alleenstaand) : 0;
-      var tot = bruto + aowB, n = PC.netto(tot, { aowGerechtigd: aow });
+      var tot = bruto + aowB, D = PC.nettoDetail(tot, { aowGerechtigd: aow, alleenstaand: !samen }), n = D.netto;
       out(f, '<div class="amounts"><span>Bruto pensioen</span><b>' + E(bruto) + '</b>' + (aow ? '<span>AOW (bruto)</span><b>' + E(aowB) + '</b>' : '') +
-        '<span>Totaal bruto per jaar</span><b>' + E(tot) + '</b><span>Belasting en premies (schatting)</span><b>− ' + E(tot - n) + '</b></div>' +
+        '<span>Totaal bruto per jaar</span><b>' + E(tot) + '</b><span>Belasting en premies (schatting)</span><b>− ' + E(D.belasting) + '</b><span>Bijdrage Zorgverzekeringswet (' + PC.pct(PC.NORMEN.zvw.perc, 2) + ')</span><b>− ' + E(D.zvw) + '</b></div>' +
         '<div class="muted" style="margin-top:12px">Netto per jaar (schatting)</div><div class="big">' + E(n) + '</div><p>Dat is ongeveer <b>' + E(n / 12) + '</b> per maand (incl. vakantiegeld).</p>');
     },
     gat: function (f) {
       var nu = PC.parseEuro(val(f, 'inkomen')), pens = PC.parseEuro(val(f, 'pensioen')), samen = val(f, 'hh') === 'samen', doel = parseFloat(val(f, 'doel')) || 0.7;
       if (!nu) return err(f, 'Vul je huidige bruto jaarinkomen in.');
       var aowB = samen ? PC.NORMEN.aow.samenwonend : PC.NORMEN.aow.alleenstaand;
-      var nNu = PC.netto(nu, { arbeid: true }), nPens = PC.netto(pens + aowB, { aowGerechtigd: true });
-      var doelN = nNu * (doel === 0.7 ? 0.8 : doel === 0.8 ? 0.9 : 1); // 70% bruto ≈ 80% netto
+      var nNu = PC.netto(nu, { arbeid: true }), nPens = PC.netto(pens + aowB, { aowGerechtigd: true, alleenstaand: !samen });
+      var doelN = doel === 1 ? nNu : PC.netto(nu * doel, { aowGerechtigd: true, alleenstaand: !samen }); // 70% of 80% van je bruto inkomen, omgerekend naar netto vanaf de AOW-leeftijd
       var r = nPens / nNu, gat = Math.max(0, doelN - nPens);
       out(f, '<div class="amounts"><span>Netto inkomen nu</span><b>' + E(nNu) + '</b><span>Netto inkomen vanaf AOW (pensioen + AOW)</span><b>' + E(nPens) + '</b><span>Jouw doel (netto)</span><b>' + E(doelN) + '</b></div>' +
         '<div class="muted" style="margin-top:12px">' + (gat ? 'Indicatief pensioengat per jaar' : 'Geen pensioengat') + '</div><div class="big">' + (gat ? E(gat) : '✓') + '</div>' +
@@ -43,8 +43,8 @@
       var k = Math.pow(1 - PC.NORMEN.vroegpensioenKortingPerJaar, jaren), p2 = pens * k;
       var aowB = samen ? PC.NORMEN.aow.samenwonend : PC.NORMEN.aow.alleenstaand;
       out(f, '<div class="amounts"><span>Pensioen op AOW-leeftijd</span><b>' + E(pens) + '</b><span>Pensioen als je ' + jaren + ' jaar eerder stopt (levenslang)</span><b>' + E(p2) + '</b><span>Verschil per jaar</span><b>− ' + E(pens - p2) + '</b></div>' +
-        '<h3 style="margin-top:14px">Netto per jaar (schatting)</h3><div class="amounts"><span>Tot je AOW-leeftijd (alleen pensioen)</span><b>' + E(PC.netto(p2)) + '</b><span>Vanaf AOW-leeftijd (pensioen + AOW)</span><b>' + E(PC.netto(p2 + aowB, { aowGerechtigd: true })) + '</b><span>Ter vergelijking: op AOW-leeftijd stoppen</span><b>' + E(PC.netto(pens + aowB, { aowGerechtigd: true })) + '</b></div>' +
-        '<p class="notice" style="margin-top:14px">We rekenen met een verlaging van ' + PC.pct(PC.NORMEN.vroegpensioenKortingPerJaar, 1) + ' per jaar eerder. De echte verlaging hangt af van je pensioenregeling. Bij eerder stoppen kun je soms kiezen voor een tijdelijk hogere uitkering tot de AOW (overbrugging). Vraag de exacte bedragen op bij je pensioenuitvoerder.</p>');
+        '<h3 style="margin-top:14px">Netto per jaar (schatting)</h3><div class="amounts"><span>Tot je AOW-leeftijd (alleen pensioen)</span><b>' + E(PC.netto(p2)) + '</b><span>Vanaf AOW-leeftijd (pensioen + AOW)</span><b>' + E(PC.netto(p2 + aowB, { aowGerechtigd: true, alleenstaand: !samen })) + '</b><span>Ter vergelijking: op AOW-leeftijd stoppen</span><b>' + E(PC.netto(pens + aowB, { aowGerechtigd: true, alleenstaand: !samen })) + '</b></div>' +
+        '<p class="notice" style="margin-top:14px">We rekenen met een verlaging van ' + PC.pct(PC.NORMEN.vroegpensioenKortingPerJaar, 1) + ' per jaar eerder. De echte verlaging hangt af van je pensioenregeling. Stop je eerder met werken, dan bouw je ook minder pensioen op; dat effect zit niet in deze berekening. Bij eerder stoppen kun je soms kiezen voor een tijdelijk hogere uitkering tot de AOW (overbrugging). Vraag de exacte bedragen op bij je pensioenuitvoerder.</p>');
     },
     jaarruimte: function (f) {
       var N = PC.NORMEN.jaarruimte, ink = PC.parseEuro(val(f, 'inkomen')), fa = PC.parseEuro(val(f, 'factorA')), eerder = val(f, 'stelsel') === 'premie';

@@ -10,11 +10,16 @@
     // Box 1 — vanaf AOW-leeftijd (geboren na 1-1-1946)
     schijvenAOW: [{ tot: 38883, tarief: 0.1785 }, { tot: 78426, tarief: 0.3756 }, { tot: Infinity, tarief: 0.4950 }],
     ahk: { max: 3115, maxAOW: 1556, afbouwVanaf: 29736, afbouw: 0.06398 },
-    arbeidskorting: { max: 5685, opbouw: 0.31, afbouwVanaf: 45592, afbouw: 0.0651 },
-    ouderenkorting: { max: 2067, grens: 45308, afbouw: 0.15 },
-    aow: { alleenstaand: 20600, samenwonend: 14100 }, // bruto per jaar incl. vakantiegeld
+    // arbeidskorting 2026: per schijf [tot, basisbedrag, percentage over het meerdere]
+    arbeidskorting: { max: 5685, schijven: [{ tot: 11965, basis: 0, perc: 0.08324 }, { tot: 25845, basis: 996, perc: 0.31009 }, { tot: 45592, basis: 5300, perc: 0.0195 }, { tot: 132920, basis: 5685, perc: -0.0651 }] },
+    ouderenkorting: { max: 2067, grens: 46002, afbouw: 0.15, alleenstaand: 540 },
+    // inkomensafhankelijke bijdrage Zvw (laag tarief) over pensioen, AOW en lijfrente; bij loon betaalt de werkgever
+    zvw: { perc: 0.0485, max: 79409 },
+    // AOW bruto per jaar incl. vakantiegeld, bedragen SVB per 1 januari 2026: (1.637,57 + 106,55) x 12 en (1.122,12 + 76,10) x 12
+    aow: { alleenstaand: 20929, samenwonend: 14379 },
     maxAftrekTarief: 0.3756,
     vroegpensioenKortingPerJaar: 0.065, // actuariële verlaging per jaar eerder (indicatief)
+    factorAlleenstaand: 0.73,
     uitkeerJarenVermogen: 23, // eigen vermogen verspreid over pensioenperiode
     minimumBesteedbaar: { alleen: 15000, samen: 21600 }, // per jaar na vaste lasten (indicatief)
     jaarruimte: { maxGrondslag: 137800, franchise: 19172, perc: 0.30, factorA: 6.27, max: 35589 }
@@ -59,7 +64,8 @@
     var d = new Date(geb.getFullYear(), geb.getMonth() + m, geb.getDate());
     return d;
   }
-  function aowDefinitief(geb) { return geb < new Date(1964, 0, 1); }
+  // AOW-leeftijd is vastgesteld t/m 2031 (67 jaar en 3 maanden): geboren vóór 1 oktober 1964
+  function aowDefinitief(geb) { return geb < new Date(1964, 9, 1); }
 
   /* ---------- belasting ---------- */
   function heffing(inkomen, aowGerechtigd) {
@@ -76,22 +82,29 @@
     return Math.max(0, max - afb);
   }
   function arbeidskorting(arbeidsinkomen) {
-    var k = NORMEN.arbeidskorting; if (arbeidsinkomen <= 0) return 0;
-    if (arbeidsinkomen <= k.afbouwVanaf) return Math.min(k.max, arbeidsinkomen * k.opbouw);
-    return Math.max(0, k.max - (arbeidsinkomen - k.afbouwVanaf) * k.afbouw);
+    var sch = NORMEN.arbeidskorting.schijven, vorige = 0; if (arbeidsinkomen <= 0) return 0;
+    for (var i = 0; i < sch.length; i++) {
+      if (arbeidsinkomen <= sch[i].tot) return Math.max(0, sch[i].basis + (arbeidsinkomen - vorige) * sch[i].perc);
+      vorige = sch[i].tot;
+    }
+    return 0;
   }
   function ouderenkorting(inkomen) {
     var o = NORMEN.ouderenkorting; return Math.max(0, o.max - Math.max(0, inkomen - o.grens) * o.afbouw);
   }
-  /** netto jaarinkomen (indicatie) */
-  function netto(bruto, opt) {
-    opt = opt || {}; bruto = Math.max(0, bruto || 0); if (!bruto) return 0;
-    var aowG = !!opt.aowGerechtigd, h = heffing(bruto, aowG);
-    var k = ahk(bruto, aowG) + (opt.arbeid ? arbeidskorting(bruto) : 0) + (aowG ? ouderenkorting(bruto) : 0);
-    var bel = Math.max(0, h - k);
+  /** Zvw-bijdrage over inkomen dat geen loon is (pensioen, AOW, lijfrente) */
+  function zvw(inkomenZonderLoon) { return Math.max(0, Math.min(inkomenZonderLoon, NORMEN.zvw.max)) * NORMEN.zvw.perc; }
+  /** netto jaarinkomen (indicatie). opt.arbeid: true (alles is loon) of het bedrag aan loon; opt.aowGerechtigd; opt.alleenstaand */
+  function nettoDetail(bruto, opt) {
+    opt = opt || {}; bruto = Math.max(0, bruto || 0);
+    var aowG = !!opt.aowGerechtigd, loon = opt.arbeid === true ? bruto : Math.min(bruto, Math.max(0, +opt.arbeid || 0));
+    var h = heffing(bruto, aowG);
+    var k = ahk(bruto, aowG) + arbeidskorting(loon) * (aowG ? NORMEN.ahk.maxAOW / NORMEN.ahk.max : 1) + (aowG ? ouderenkorting(bruto) + (opt.alleenstaand ? NORMEN.ouderenkorting.alleenstaand : 0) : 0);
     // heffingskortingen zijn niet hoger dan de verschuldigde heffing
-    return bruto - bel;
+    var bel = Math.max(0, h - k), z = zvw(bruto - loon);
+    return { bruto: bruto, belasting: bel, zvw: z, netto: bruto - bel - z };
   }
+  function netto(bruto, opt) { return bruto > 0 ? nettoDetail(bruto, opt).netto : 0; }
 
   /* ---------- hypotheek ---------- */
   function annuiteit(schuld, rente, maanden) {
@@ -111,10 +124,16 @@
       return { bruto: p.inkomen, netto: netto(p.inkomen, { arbeid: true }), fase: 'werk' };
     }
     var jarenEerder = Math.max(0, (aowD - stopD) / (365.25 * 864e5));
-    var pens = p.pensioen * Math.pow(1 - NORMEN.vroegpensioenKortingPerJaar, jarenEerder);
+    // eerder stoppen: je bouwt ook minder op (naar rato van de resterende jaren), daarna de verlaging voor eerder ingaan
+    var basisP = p.pensioen;
+    if (jarenEerder > 0 && p.nu && p.opgebouwd > 0 && p.opgebouwd < p.pensioen && aowD > p.nu) {
+      var deel = Math.max(0, Math.min(1, (stopD - p.nu) / (aowD - p.nu)));
+      basisP = p.opgebouwd + (p.pensioen - p.opgebouwd) * deel;
+    }
+    var pens = basisP * Math.pow(1 - NORMEN.vroegpensioenKortingPerJaar, jarenEerder);
     if (d < aowD) return { bruto: pens, netto: netto(pens, {}), fase: 'vroegpensioen', pensioen: pens, aow: 0 };
     var aow = p.aowOverride || (partnerAanwezig ? NORMEN.aow.samenwonend : NORMEN.aow.alleenstaand);
-    return { bruto: pens + aow, netto: netto(pens + aow, { aowGerechtigd: true }), fase: 'pensioen', pensioen: pens, aow: aow };
+    return { bruto: pens + aow, netto: netto(pens + aow, { aowGerechtigd: true, alleenstaand: !partnerAanwezig }), fase: 'pensioen', pensioen: pens, aow: aow };
   }
 
   function lastenOp(data, d, opt) {
@@ -139,6 +158,7 @@
   function bereken(input) {
     var nu = input.peildatum ? parseDatum(input.peildatum) : new Date();
     var p1 = prepPersoon(input.jij), p2 = input.partner && input.metPartner ? prepPersoon(input.partner) : null;
+    p1.nu = nu; if (p2) p2.nu = nu;
     var data = {
       verplichtingen: (input.verplichtingen || []).map(function (v) { return { naam: v.soort, maand: parseEuro(v.maand), einddatum: v.einddatum, soort: v.soort }; }),
       leningdelen: (input.woning === 'koop' ? (input.leningdelen || []) : []).map(prepLening),
@@ -151,8 +171,8 @@
     function huishouden(d, opties) {
       opties = opties || {};
       var a = persoonsInkomen(p1, d, !!p2 && !opties.overleden), b = p2 && !opties.overleden ? persoonsInkomen(p2, d, true) : null;
-      if (opties.overleden === 'jij') { a = { bruto: 0, netto: 0, fase: 'overleden' }; b = persoonsInkomen(p2, d, false); var nab = parseEuro(input.jij.nabestaanden); b.bruto += nab; b.netto = netto(b.bruto, { aowGerechtigd: b.fase === 'pensioen', arbeid: b.fase === 'werk' }); }
-      if (opties.overleden === 'partner') { a = persoonsInkomen(p1, d, false); var nab2 = parseEuro(input.partner.nabestaanden); a.bruto += nab2; a.netto = netto(a.bruto, { aowGerechtigd: a.fase === 'pensioen', arbeid: a.fase === 'werk' }); b = null; }
+      if (opties.overleden === 'jij') { a = { bruto: 0, netto: 0, fase: 'overleden' }; b = persoonsInkomen(p2, d, false); var nab = parseEuro(input.jij.nabestaanden); var loonB = b.fase === 'werk' ? b.bruto : 0; b.bruto += nab; b.netto = netto(b.bruto, { aowGerechtigd: b.fase === 'pensioen', arbeid: loonB, alleenstaand: true }); }
+      if (opties.overleden === 'partner') { a = persoonsInkomen(p1, d, false); var nab2 = parseEuro(input.partner.nabestaanden); var loonA = a.fase === 'werk' ? a.bruto : 0; a.bruto += nab2; a.netto = netto(a.bruto, { aowGerechtigd: a.fase === 'pensioen', arbeid: loonA, alleenstaand: true }); b = null; }
       var gepensioneerd = a.fase !== 'werk' && (!b || b.fase !== 'werk');
       var vj = (a.fase !== 'werk' || (b && b.fase !== 'werk')) ? vermogenJ : 0;
       var nettoTot = a.netto + (b ? b.netto : 0) + vj;
@@ -165,10 +185,11 @@
     var minimum = p2 ? NORMEN.minimumBesteedbaar.samen : NORMEN.minimumBesteedbaar.alleen;
 
     function scoor(h, opt) {
-      var q = h.besteedbaar / doel, c = cijferUitRatio(q);
+      // na overlijden van een partner heeft de achterblijver minder nodig: doel x 0,73 (gangbare equivalentiefactor paar -> alleenstaande)
+      var d1 = opt && opt.alleen ? doel * NORMEN.factorAlleenstaand : doel, q = h.besteedbaar / d1, c = cijferUitRatio(q);
       var onderMin = h.besteedbaar < (opt && opt.alleen ? NORMEN.minimumBesteedbaar.alleen : minimum);
       if (onderMin) c = Math.min(c, 4);
-      return { cijfer: c, ratio: q, onderMinimum: onderMin };
+      return { cijfer: c, ratio: q, onderMinimum: onderMin, doel: d1 };
     }
 
     var momenten = [];
@@ -218,8 +239,8 @@
       var dL = new Date(Math.max(aow1, nu));
       var hOj = huishouden(dL, { overleden: 'jij' }), sOj = scoor(hOj, { alleen: true });
       var hOp = huishouden(dL, { overleden: 'partner' }), sOp = scoor(hOp, { alleen: true });
-      levens.push({ id: 'ovl-jij', titel: 'Als jij overlijdt (na pensionering)', h: hOj, s: sOj, tekst: 'Je partner houdt het eigen pensioen, krijgt AOW voor een alleenstaande en eventueel nabestaandenpensioen. De vaste lasten blijven meestal gelijk.' });
-      levens.push({ id: 'ovl-partner', titel: 'Als je partner overlijdt (na pensionering)', h: hOp, s: sOp, tekst: 'Je houdt je eigen pensioen, krijgt AOW voor een alleenstaande en eventueel nabestaandenpensioen.' });
+      levens.push({ id: 'ovl-jij', titel: 'Als jij overlijdt (na pensionering)', h: hOj, s: sOj, tekst: 'Je partner houdt het eigen pensioen, krijgt AOW voor een alleenstaande en eventueel nabestaandenpensioen. De vaste lasten blijven meestal gelijk. Voor een alleenstaande rekenen we met 73% van jullie doel.' });
+      levens.push({ id: 'ovl-partner', titel: 'Als je partner overlijdt (na pensionering)', h: hOp, s: sOp, tekst: 'Je houdt je eigen pensioen, krijgt AOW voor een alleenstaande en eventueel nabestaandenpensioen. Voor een alleenstaande rekenen we met 73% van jullie doel.' });
     }
     momenten.sort(function (a, b) { return a.datum - b.datum; });
 
@@ -301,7 +322,7 @@
 
   g.PC = { NORMEN: NORMEN, euro: euro, getal: getal, pct: pct, parseEuro: parseEuro, parsePct: parsePct, datum: datum, datumKort: datumKort,
     parseDatum: parseDatum, leeftijdOp: leeftijdOp, leeftijdTekst: leeftijdTekst, aowDatum: aowDatum, aowLeeftijdMaanden: aowLeeftijdMaanden,
-    aowDefinitief: aowDefinitief, netto: netto, annuiteit: annuiteit, bereken: bereken, cijferUitRatio: cijferUitRatio, VOORBEELD: VOORBEELD, plusMaanden: plusMaanden };
+    aowDefinitief: aowDefinitief, netto: netto, nettoDetail: nettoDetail, arbeidskorting: arbeidskorting, annuiteit: annuiteit, bereken: bereken, cijferUitRatio: cijferUitRatio, VOORBEELD: VOORBEELD, plusMaanden: plusMaanden };
 })(window);
 
 /* ---------- gedeelde UI-helpers ---------- */
