@@ -232,7 +232,7 @@
     if (m.h) {
       var w = Math.max(2, Math.min(100, m.s.ratio / 1.3 * 100)), dl = 1 / 1.3 * 100, cls = m.s.ratio >= 1 ? 'ok' : m.s.ratio >= 0.85 ? 'krap' : 'tekort';
       bar = '<div class="bar" role="img" aria-label="Besteedbaar ' + Math.round(m.s.ratio * 100) + '% van je doel"><i class="' + cls + '" style="width:' + w + '%"></i><span class="doel" style="left:' + dl + '%"></span></div>' +
-        '<div class="legend"><span>' + (R && R.doelSoort === 'netto' ? 'Netto inkomen' : 'Besteedbaar na vaste lasten') + ': ' + Math.round(m.s.ratio * 100) + '% van je doel</span><span>| streep = doel</span></div>';
+        '<div class="legend"><span>Besteedbaar na vaste lasten: ' + Math.round(m.s.ratio * 100) + '% van je doel</span><span>| streep = doel</span></div>';
     }
     return '<div class="moment">' + sc + '<div><div class="muted" style="font-size:.9rem">' + PC.datum(m.datum) + ' (' + PC.leeftijdTekst(m.leeftijd) + ')' + (m.scenario ? ' · scenario' : '') + '</div>' +
       '<h3 style="margin:2px 0 6px">' + m.titel + (m.voorlopig ? ' <span class="tag">indicatief</span>' : '') + '</h3><p style="margin:0 0 8px;font-size:.95rem">' + m.tekst + '</p>' +
@@ -268,7 +268,7 @@
       '<span><b>Bruto inkomen huishouden</b></span><b>' + b(h.bruto) + '</b><span>Belasting en bijdrage Zorgverzekeringswet (schatting)</span><b>− ' + b(h.bruto - (h.netto - h.vermogen)) + '</b>' +
       rij('Aanvulling uit eigen vermogen', h.vermogen) + '<span><b>Netto inkomen</b></span><b>' + b(h.netto) + '</b>' +
       h.lastenRegels.map(function (r) { return rij(r.naam, r.jaar, true); }).join('') + '<span><b>Besteedbaar na vaste lasten</b></span><b>' + b(h.besteedbaar) + '</b>' +
-      '<span>Jouw doel (' + (netto ? 'gewenst netto inkomen' : 'besteedbaar') + ')</span><b>' + b(s.doel) + '</b></div>' +
+      '<span>Jouw doel (' + (netto ? (s.opgehoogd ? 'netto: vaste lasten plus het Nibud-minimum, hoger dan je wens' : 'gewenst netto inkomen') : 'besteedbaar') + ')</span><b>' + b(s.doel) + '</b></div>' +
       '<div class="notice' + (tekort ? ' afm' : '') + '" style="margin-top:16px"><b>' + (tekort ? 'Tekort' : 'Ruimte') + ': ' + E(v / 12) + ' per maand</b> (' + E(v) + ' per jaar). ' +
       (tekort ? 'Op dit moment kom je naar verwachting onder je doel uit.' : 'Op dit moment zit je naar verwachting op of boven je doel.') + '</div>' +
       '<p class="hint" style="margin-top:12px">Bedragen ' + per + ', in euro\'s van nu. Dit is een indicatie op basis van je eigen gegevens en geen advies.</p>';
@@ -286,6 +286,9 @@
     $('#res-oordeel').textContent = oordeel(R.cijfer);
     $('#res-calc').innerHTML = calcHTML(R);
     $('#res-nu').innerHTML = '<div class="amounts"><span>Netto inkomen huishouden nu</span><b>' + b(R.nu.netto) + '</b><span>Vaste lasten nu (netto)</span><b>− ' + b(R.nu.lasten) + '</b><span>Besteedbaar nu</span><b>' + b(R.besteedbaarNu) + '</b><span>Jouw doel na pensioen (' + (R.doelSoort === 'netto' ? 'gewenst netto inkomen' : Math.round(R.doelFactor * 100) + '% van besteedbaar') + ')</span><b>' + b(R.doel) + '</b></div>';
+    var mn = PC.NORMEN.minimumBesteedbaar, mj = R.partner ? mn.samen : mn.alleen;
+    if (R.doelSoort === 'netto') $('#res-nu').innerHTML += '<p class="hint" style="margin-top:10px">Je vaste lasten tellen mee: per moment vergelijken we wat je overhoudt na je vaste lasten. Het doel is nooit lager dan je vaste lasten plus ' + E(mj / 12) + ' per maand (' + mn.bron + ', uitgaven naast de woonlasten).' +
+      (R.momenten.concat(R.levens).some(function (m) { return m.s && m.s.opgehoogd; }) ? ' <b>Op een of meer momenten is je gewenste bedrag daarvoor te laag; daar rekenen we met het hogere bedrag.</b>' : '') + '</p>';
     INFO = {}; R.momenten.forEach(function (m) { m.key = m.id; INFO[m.id] = m; });
     $('#res-momenten').innerHTML = R.momenten.map(momentHTML).join('');
     $('#res-levens').innerHTML = R.levens.length ? '<h2 style="margin-top:28px">En als het tegenzit?</h2>' + R.levens.map(function (l) {
@@ -335,7 +338,7 @@
         '<h3>Jouw Pensioencijfer is een ' + R.cijfer + '</h3><p>' + oordeel(R.cijfer) + '</p><h3>Zo is het cijfer berekend</h3>' + calcHTML(R) +
         '<h3>Belangrijke momenten</h3><div class="tl">' + tijdlijn + '</div>') +
       sec(2, 'Jouw gegevens', gegevensHTML(S, 'h3')) +
-      sec(3, 'Belangrijke momenten', '<p class="notice">Bedragen zijn per jaar, in euro\'s van nu. ' + (R.doelSoort === 'netto' ? 'Het doel is je gewenste netto inkomen van ' + E(R.doel / 12) + ' per maand (' + E(R.doel) + ' per jaar).' : 'Het doel is ' + Math.round(R.doelFactor * 100) + '% van je huidige besteedbare inkomen (' + E(R.besteedbaarNu) + ' per jaar) = ' + E(R.doel) + ' per jaar.') + '</p>' + momentenR + levensR) +
+      sec(3, 'Belangrijke momenten', '<p class="notice">Bedragen zijn per jaar, in euro\'s van nu. ' + (R.doelSoort === 'netto' ? 'Het doel is je gewenste netto inkomen van ' + E(R.doel / 12) + ' per maand (' + E(R.doel) + ' per jaar). Je vaste lasten tellen mee: het doel is per moment minstens je vaste lasten plus het minimum volgens de ' + PC.NORMEN.minimumBesteedbaar.bron + '.' : 'Het doel is ' + Math.round(R.doelFactor * 100) + '% van je huidige besteedbare inkomen (' + E(R.besteedbaarNu) + ' per jaar) = ' + E(R.doel) + ' per jaar.') + '</p>' + momentenR + levensR) +
       sec(4, 'Wat je van plan bent', (S.plan ? '<p>In de Pensioencijfer tool gaf je zelf aan dat je van plan bent om:</p><p class="quote">' + esc(S.plan) + '</p>' : '') +
         ((S.acties || []).length ? '<h3>Wat je nu gaat doen</h3><ul class="checklist">' + S.acties.map(function (a) { return '<li>' + esc(a) + '</li>'; }).join('') + '</ul>' : '') +
         '<div class="cols"><h3>Mogelijkheden die je overweegt</h3>' + (S.overwogen.length ? S.overwogen.map(function (o) { return '<h4>' + o + '</h4><p>' + (uitleg[o] || '') + '</p>'; }).join('') : '<p class="muted">Geen opgegeven.</p>') +

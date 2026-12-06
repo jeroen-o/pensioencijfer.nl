@@ -25,7 +25,9 @@
     factorAlleenstaand: 0.73,
     uitkeerJarenVermogen: 23,
     uitkeerJarenLijfrente: 20, // lijfrentekapitaal als belaste uitkering over 20 jaar (indicatief, zonder rendement) // eigen vermogen verspreid over pensioenperiode
-    minimumBesteedbaar: { alleen: 15000, samen: 21600 }, // per jaar na vaste lasten (indicatief)
+    // Nibud minimum-voorbeeldbegroting juli 2025, AOW-huishouden: alle uitgaven behalve huur, incl. lokale lasten zonder kwijtschelding
+    // alleenstaande 1.733 - 636 + 56 = 1.153 p/m; twee personen 2.440 - 670 + 76 = 1.846 p/m
+    minimumBesteedbaar: { alleen: 13836, samen: 22152, bron: 'Nibud minimum-voorbeeldbegroting juli 2025' },
     jaarruimte: { maxGrondslag: 137800, franchise: 19172, perc: 0.30, factorA: 6.27, max: 35589 }
   };
 
@@ -209,8 +211,18 @@
 
     function scoor(h, opt) {
       // na overlijden van een partner heeft de achterblijver minder nodig: doel x 0,73 (gangbare equivalentiefactor paar -> alleenstaande)
-      var d1 = opt && opt.alleen ? doel * NORMEN.factorAlleenstaand : doel, waarde = doelNetto > 0 ? h.netto : h.besteedbaar, q = waarde / d1, c = cijferUitRatio(q);
-      var onderMin = h.besteedbaar < (opt && opt.alleen ? NORMEN.minimumBesteedbaar.alleen : minimum);
+      var min1 = opt && opt.alleen ? NORMEN.minimumBesteedbaar.alleen : minimum;
+      var d1 = opt && opt.alleen ? doel * NORMEN.factorAlleenstaand : doel, waarde = h.besteedbaar, opgehoogd = false;
+      if (doelNetto > 0) {
+        // gewenst netto inkomen: de vaste lasten tellen mee. Het doel is minstens de vaste lasten plus het Nibud-minimum;
+        // de score vergelijkt wat je overhoudt na vaste lasten met wat je volgens je doel overhoudt.
+        var dN = Math.max(d1, h.lasten + min1); opgehoogd = dN > d1 + 0.5; d1 = dN;
+        var q1 = h.besteedbaar / Math.max(1, d1 - h.lasten), c1 = cijferUitRatio(q1), om = h.besteedbaar < min1;
+        if (om) c1 = Math.min(c1, 4);
+        return { cijfer: c1, ratio: q1, onderMinimum: om, doel: d1, waarde: h.netto, verschil: h.netto - d1, opgehoogd: opgehoogd };
+      }
+      var q = waarde / d1, c = cijferUitRatio(q);
+      var onderMin = h.besteedbaar < min1;
       if (onderMin) c = Math.min(c, 4);
       return { cijfer: c, ratio: q, onderMinimum: onderMin, doel: d1, waarde: waarde, verschil: waarde - d1 };
     }
