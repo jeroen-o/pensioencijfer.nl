@@ -10,7 +10,7 @@
   var R = null, perMaand = false;
 
   function leeg() {
-    return { metPartner: false, woning: 'koop', wens: 0.85, jij: { eerder: 0 }, partner: { eerder: 0 }, eigenGeld: '', kapitaal: '', kapitaalDatum: '',
+    return { metPartner: false, woning: 'koop', wens: 0.85, jij: { eerder: 0 }, partner: { eerder: 0 }, eigenGeld: '', vermogenPensioen: '', vermogenInzet: '', wensNetto: '', lijfrentes: [], acties: [],
       verplichtingen: [], woningwaarde: '', leningdelen: [{ vorm: 'annuitair' }], huur: '', plan: '', overwogen: [], adres: '', postcode: '' };
   }
   function kopie(o) { return JSON.parse(JSON.stringify(o)); }
@@ -68,7 +68,10 @@
       verplicht('jij.pensioen', 'Vul het te bereiken pensioen in. Dit vind je op mijnpensioenoverzicht.nl.');
     }
     if (naam === 'vermogen') {
-      S.eigenGeld = v('eigenGeld'); S.kapitaal = v('kapitaal'); S.kapitaalDatum = v('kapitaalDatum');
+      S.eigenGeld = v('eigenGeld'); S.vermogenPensioen = v('vermogenPensioen'); S.vermogenInzet = v('vermogenInzet');
+      S.lijfrentes = $$('#lijfrentes .box').map(function (b) {
+        return { opgebouwd: $('[data-k="opgebouwd"]', b).value, eind: $('[data-k="eind"]', b).value, datum: $('[data-k="datum"]', b).value };
+      });
       S.verplichtingen = $$('#verplichtingen .box').map(function (b) {
         return { soort: $('[data-k="soort"]', b).value, maand: $('[data-k="maand"]', b).value, einddatum: $('[data-k="einddatum"]', b).value };
       });
@@ -85,7 +88,7 @@
       }
     }
     if (naam === 'wensen') {
-      S.wens = parseFloat(v('wens')) || 0.85; S.plan = v('plan');
+      S.wens = parseFloat(v('wens')) || 0.85; S.plan = v('plan'); S.wensNetto = v('wensNetto');
       S.overwogen = $$('[name="overwogen"]:checked').map(function (e) { return e.value; });
     }
     return ok || zonderCheck;
@@ -94,10 +97,10 @@
   function vulFormulier() {
     zet('metPartner', S.metPartner ? 'ja' : 'nee'); zet('woning', S.woning);
     ['naam', 'geboortedatum', 'inkomen', 'opgebouwd', 'pensioen', 'eerder', 'nabestaanden'].forEach(function (k) { zet('jij.' + k, S.jij[k]); zet('partner.' + k, S.partner[k]); });
-    zet('eigenGeld', S.eigenGeld); zet('kapitaal', S.kapitaal); zet('kapitaalDatum', S.kapitaalDatum); zet('woningwaarde', S.woningwaarde); zet('huur', S.huur);
+    zet('eigenGeld', S.eigenGeld); zet('vermogenPensioen', S.vermogenPensioen); zet('vermogenInzet', S.vermogenInzet); zet('wensNetto', S.wensNetto); if (!S.lijfrentes) S.lijfrentes = []; if (!S.acties) S.acties = []; zet('woningwaarde', S.woningwaarde); zet('huur', S.huur);
     zet('wens', String(S.wens)); zet('plan', S.plan); zet('overwogen', S.overwogen);
     $$('.alleen-partner').forEach(function (e) { e.classList.toggle('hidden', !S.metPartner); });
-    renderVerplichtingen(); renderLeningdelen(); updateAOW();
+    renderVerplichtingen(); renderLijfrentes(); renderLeningdelen(); updateAOW();
   }
 
   /* ---------- dynamische lijsten ---------- */
@@ -110,6 +113,16 @@
         '<div class="field"><label>Bedrag per maand</label><div class="euro"><input type="text" data-euro data-k="maand" value="' + (o.maand ? PC.getal(PC.parseEuro(o.maand)) : '') + '"></div></div></div>' +
         '<div class="field"><label>Einddatum <span class="hint">(leeg = loopt door)</span></label><input type="date" data-k="einddatum" value="' + (o.einddatum || '') + '"></div></div>';
     }).join('') || '<p class="muted">Je hebt nog geen verplichtingen toegevoegd.</p>';
+    bindEuro(w);
+  }
+  function renderLijfrentes() {
+    var w = $('#lijfrentes'); if (!w) return;
+    w.innerHTML = S.lijfrentes.map(function (o, i) {
+      return '<div class="box"><div class="box-head"><b>Lijfrente of polis ' + (i + 1) + '</b><button type="button" class="x" data-del-r="' + i + '">Verwijderen</button></div>' +
+        '<div class="two"><div class="field"><label>Opgebouwd kapitaal nu</label><div class="euro"><input type="text" inputmode="numeric" data-euro data-k="opgebouwd" value="' + (o.opgebouwd ? PC.getal(PC.parseEuro(o.opgebouwd)) : '') + '"></div></div>' +
+        '<div class="field"><label>Verwacht eindkapitaal</label><div class="euro"><input type="text" inputmode="numeric" data-euro data-k="eind" value="' + (o.eind ? PC.getal(PC.parseEuro(o.eind)) : '') + '"></div><div class="hint">Leeg = het opgebouwde kapitaal.</div></div></div>' +
+        '<div class="field"><label>Datum waarop het kapitaal vrijkomt <span class="hint">(leeg = op je pensioendatum)</span></label><input type="date" data-k="datum" value="' + (o.datum || '') + '"></div></div>';
+    }).join('') || '<p class="muted">Je hebt nog geen lijfrente of polis toegevoegd.</p>';
     bindEuro(w);
   }
   function renderLeningdelen() {
@@ -149,7 +162,9 @@
       S.metPartner ? ['Nabestaandenpensioen voor partner (bruto/jr)', eu(S.jij.nabestaanden)] : null]);
     if (S.metPartner) out += kv([['<b>' + (S.partner.naam || 'Partner') + '</b>', ''], ['Geboortedatum', PC.datum(PC.parseDatum(S.partner.geboortedatum))], ['Bruto jaarinkomen', eu(S.partner.inkomen)],
       ['Te bereiken pensioen (bruto/jr, excl. AOW)', eu(S.partner.pensioen)], ['Eerder stoppen', +S.partner.eerder ? S.partner.eerder + ' jaar eerder' : 'Nee'], ['Nabestaandenpensioen voor jou (bruto/jr)', eu(S.partner.nabestaanden)]]);
-    out += '<' + h + '>Vermogen en verplichtingen</' + h + '>' + kv([['Eigen geld', eu(S.eigenGeld)], ['Verwacht kapitaal (lijfrente, banksparen, polis)', eu(S.kapitaal)], S.kapitaal ? ['Beschikbaar per', dt(S.kapitaalDatum)] : null]
+    out += '<' + h + '>Vermogen en verplichtingen</' + h + '>' + kv([['Vermogen nu', eu(S.eigenGeld)], S.vermogenPensioen ? ['Verwacht vermogen op pensioendatum', eu(S.vermogenPensioen)] : null, S.vermogenInzet ? ['Deel als aanvulling op je pensioen', eu(S.vermogenInzet)] : null]
+      .concat((S.lijfrentes || []).map(function (l, i) { return ['Lijfrente of polis ' + (i + 1), (l.opgebouwd ? eu(l.opgebouwd) + ' nu' : '') + (l.opgebouwd && l.eind ? ' · ' : '') + (l.eind ? eu(l.eind) + ' verwacht' : '') + (l.datum ? ' per ' + dt(l.datum) : '')]; }))
+      .concat([S.wensNetto ? ['Gewenst netto inkomen per maand', eu(S.wensNetto)] : null])
       .concat(S.verplichtingen.map(function (o) { return [o.soort, eu(o.maand) + ' p/m' + (o.einddatum ? ' tot ' + dt(o.einddatum) : '')]; })));
     if (S.woning === 'koop') {
       out += '<' + h + '>Hypotheekoverzicht</' + h + '>' + kv([['Woningwaarde', eu(S.woningwaarde)]].concat(S.leningdelen.filter(function (l) { return l.schuld; }).map(function (l, i) {
@@ -175,7 +190,7 @@
     if (m.h) {
       var w = Math.max(2, Math.min(100, m.s.ratio / 1.3 * 100)), dl = 1 / 1.3 * 100, cls = m.s.ratio >= 1 ? 'ok' : m.s.ratio >= 0.85 ? 'krap' : 'tekort';
       bar = '<div class="bar" role="img" aria-label="Besteedbaar ' + Math.round(m.s.ratio * 100) + '% van je doel"><i class="' + cls + '" style="width:' + w + '%"></i><span class="doel" style="left:' + dl + '%"></span></div>' +
-        '<div class="legend"><span>Besteedbaar na vaste lasten: ' + Math.round(m.s.ratio * 100) + '% van je doel</span><span>| streep = doel</span></div>';
+        '<div class="legend"><span>' + (R && R.doelSoort === 'netto' ? 'Netto inkomen' : 'Besteedbaar na vaste lasten') + ': ' + Math.round(m.s.ratio * 100) + '% van je doel</span><span>| streep = doel</span></div>';
     }
     return '<div class="moment">' + sc + '<div><div class="muted" style="font-size:.9rem">' + PC.datum(m.datum) + ' (' + PC.leeftijdTekst(m.leeftijd) + ')' + (m.scenario ? ' · scenario' : '') + '</div>' +
       '<h3 style="margin:2px 0 6px">' + m.titel + (m.voorlopig ? ' <span class="tag">indicatief</span>' : '') + '</h3><p style="margin:0 0 8px;font-size:.95rem">' + m.tekst + '</p>' +
@@ -183,20 +198,48 @@
       (m.restschuld ? '<span>Af te lossen</span><b>' + E(m.restschuld) + '</b>' :
         '<span>Te verwachten bruto inkomen' + (m.id === 'vijf' ? ' (jij)' : ' huishouden') + '</span><b>' + b(m.bruto) + '</b><span>Netto (schatting)</span><b>' + b(m.nettoBedrag) + '</b>') +
       (m.h ? '<span>Vaste lasten (netto)</span><b>− ' + b(m.h.lasten) + '</b><span>Besteedbaar</span><b>' + b(m.h.besteedbaar) + '</b>' : '') +
-      '</div>' + bar + '</div></div>';
+      '</div>' + bar + (m.h ? '<p style="margin:10px 0 0"><button type="button" class="x" data-meer="' + (m.key || '') + '">Meer informatie</button></p>' : '') + '</div></div>';
+  }
+  /* ---------- meer informatie per moment (dialoog) ---------- */
+  var INFO = {};
+  function meerInfo(key) {
+    var m = INFO[key]; if (!m || !m.h) return;
+    var h = m.h, s = m.s, netto = R.doelSoort === 'netto', per = perMaand ? 'per maand' : 'per jaar';
+    function rij(l, x, min) { return x > 0.5 ? '<span>' + l + '</span><b>' + (min ? '− ' : '') + b(x) + '</b>' : ''; }
+    function pers(naam, p) {
+      if (!p) return ''; if (p.fase === 'overleden') return '';
+      if (p.fase === 'werk') return rij(naam + ': inkomen uit werk (bruto)', p.bruto);
+      return rij(naam + ': pensioen (bruto)', p.pensioen) + rij(naam + ': AOW (bruto)', p.aow) + rij(naam + ': lijfrente (bruto)', p.lijfrente) +
+        rij(naam + ': overig, zoals nabestaandenpensioen (bruto)', Math.max(0, p.bruto - (p.pensioen || 0) - (p.aow || 0) - (p.lijfrente || 0)));
+    }
+    var tekort = s.verschil < 0, v = Math.abs(s.verschil);
+    $('#dlg-m-inhoud').innerHTML = '<div class="muted" style="font-size:.9rem">' + PC.datum(m.datum) + ' (' + PC.leeftijdTekst(m.leeftijd) + ')</div><h2 id="dlg-m-titel" style="font-size:24px">' + m.titel + '</h2><p>' + m.tekst + '</p>' +
+      '<div class="amounts">' + pers(R.jij.naam || 'Jij', h.jij) + pers((R.partner && R.partner.naam) || 'Partner', h.partner) +
+      '<span><b>Bruto inkomen huishouden</b></span><b>' + b(h.bruto) + '</b><span>Belasting en bijdrage Zorgverzekeringswet (schatting)</span><b>− ' + b(h.bruto - (h.netto - h.vermogen)) + '</b>' +
+      rij('Aanvulling uit eigen vermogen', h.vermogen) + '<span><b>Netto inkomen</b></span><b>' + b(h.netto) + '</b>' +
+      h.lastenRegels.map(function (r) { return rij(r.naam, r.jaar, true); }).join('') + '<span><b>Besteedbaar na vaste lasten</b></span><b>' + b(h.besteedbaar) + '</b>' +
+      '<span>Jouw doel (' + (netto ? 'gewenst netto inkomen' : 'besteedbaar') + ')</span><b>' + b(s.doel) + '</b></div>' +
+      '<div class="notice' + (tekort ? ' afm' : '') + '" style="margin-top:16px"><b>' + (tekort ? 'Tekort' : 'Ruimte') + ': ' + E(v / 12) + ' per maand</b> (' + E(v) + ' per jaar). ' +
+      (tekort ? 'Op dit moment kom je naar verwachting onder je doel uit.' : 'Op dit moment zit je naar verwachting op of boven je doel.') + '</div>' +
+      '<p class="hint" style="margin-top:12px">Bedragen ' + per + ', in euro\'s van nu. Dit is een indicatie op basis van je eigen gegevens en geen advies.</p>';
+    var d = $('#dlg-moment'); if (d.showModal) d.showModal(); else d.setAttribute('open', '');
+  }
+  function calcHTML(R) {
+    return '<div class="calc-breakdown"><span class="n">' + R.basis + '</span><span><b>Basiscijfer</b> — het laagste cijfer op de momenten na je pensionering</span>' +
+      R.correcties.map(function (c) { return '<span class="n">' + (c.d > 0 ? '+' : '−') + Math.abs(c.d) + '</span><span>' + c.t + '</span>'; }).join('') +
+      '<span class="n" style="background:var(--geel);color:#000">' + R.cijfer + '</span><span><b>Jouw Pensioencijfer</b></span></div>';
   }
   function renderResultaat() {
     var inp = kopie(S); R = PC.bereken(inp);
     $('#res-scale').innerHTML = scaleHTML(R.cijfer);
     $('#res-cijfer').textContent = R.cijfer;
     $('#res-oordeel').textContent = oordeel(R.cijfer);
-    $('#res-calc').innerHTML = '<div class="calc-breakdown"><span class="n">' + R.basis + '</span><span><b>Basiscijfer</b> — het laagste cijfer op de momenten na je pensionering</span>' +
-      R.correcties.map(function (c) { return '<span class="n">' + (c.d > 0 ? '+' : '−') + Math.abs(c.d) + '</span><span>' + c.t + '</span>'; }).join('') +
-      '<span class="n" style="background:var(--geel);color:#000">' + R.cijfer + '</span><span><b>Jouw Pensioencijfer</b></span></div>';
-    $('#res-nu').innerHTML = '<div class="amounts"><span>Netto inkomen huishouden nu</span><b>' + b(R.nu.netto) + '</b><span>Vaste lasten nu (netto)</span><b>− ' + b(R.nu.lasten) + '</b><span>Besteedbaar nu</span><b>' + b(R.besteedbaarNu) + '</b><span>Jouw doel na pensioen (' + Math.round(R.doelFactor * 100) + '%)</span><b>' + b(R.doel) + '</b></div>';
+    $('#res-calc').innerHTML = calcHTML(R);
+    $('#res-nu').innerHTML = '<div class="amounts"><span>Netto inkomen huishouden nu</span><b>' + b(R.nu.netto) + '</b><span>Vaste lasten nu (netto)</span><b>− ' + b(R.nu.lasten) + '</b><span>Besteedbaar nu</span><b>' + b(R.besteedbaarNu) + '</b><span>Jouw doel na pensioen (' + (R.doelSoort === 'netto' ? 'gewenst netto inkomen' : Math.round(R.doelFactor * 100) + '% van besteedbaar') + ')</span><b>' + b(R.doel) + '</b></div>';
+    INFO = {}; R.momenten.forEach(function (m) { m.key = m.id; INFO[m.id] = m; });
     $('#res-momenten').innerHTML = R.momenten.map(momentHTML).join('');
     $('#res-levens').innerHTML = R.levens.length ? '<h2 style="margin-top:28px">En als het tegenzit?</h2>' + R.levens.map(function (l) {
-      return momentHTML({ datum: R.aowJij, leeftijd: PC.leeftijdOp(R.jij.geb, R.aowJij), titel: l.titel, tekst: l.tekst, bruto: l.h.bruto, nettoBedrag: l.h.netto, h: l.h, s: l.s });
+      var mm = { key: l.id, datum: R.aowJij, leeftijd: PC.leeftijdOp(R.jij.geb, R.aowJij), titel: l.titel, tekst: l.tekst, bruto: l.h.bruto, nettoBedrag: l.h.netto, h: l.h, s: l.s }; INFO[l.id] = mm; return momentHTML(mm);
     }).join('') : '';
     $('#res-tips').innerHTML = R.tips.map(function (t) { return '<details><summary>' + t.k + '</summary><p>' + t.t + '</p></details>'; }).join('');
   }
@@ -221,7 +264,7 @@
     function sec(n, t, body) { return '<section class="pg"><h2><span class="nr">' + n + '</span> ' + t + '</h2>' + body + '</section>'; }
     var momentenR = R.momenten.map(function (m) {
       return '<div class="rm"><div><div class="muted">' + PC.datum(m.datum) + ' (' + PC.leeftijdTekst(m.leeftijd) + ')</div><h3>' + m.titel + (m.s ? ' — cijfer ' + m.s.cijfer : '') + '</h3><p>' + m.tekst + '</p></div>' +
-        '<div class="rbox">' + (m.restschuld ? 'Af te lossen<br><b>' + E(m.restschuld) + '</b>' : 'Te verwachten bruto inkomen<br><b>' + E(m.bruto) + '</b><br>Netto (schatting)<br><b>' + E(m.nettoBedrag) + '</b>' + (m.h ? '<br>Besteedbaar na vaste lasten<br><b>' + E(m.h.besteedbaar) + '</b>' : '')) + '<div class="muted" style="font-size:9pt">per jaar</div></div></div>';
+        '<div class="rbox">' + (m.restschuld ? 'Af te lossen<br><b>' + E(m.restschuld) + '</b>' : 'Te verwachten bruto inkomen<br><b>' + E(m.bruto) + '</b><br>Netto (schatting)<br><b>' + E(m.nettoBedrag) + '</b>' + (m.h ? '<br>Besteedbaar na vaste lasten<br><b>' + E(m.h.besteedbaar) + '</b><br>' + (m.s.verschil < 0 ? 'Tekort' : 'Ruimte') + ' t.o.v. je doel<br><b>' + E(Math.abs(m.s.verschil) / 12) + ' per maand</b>' : '')) + '<div class="muted" style="font-size:9pt">per jaar</div></div></div>';
     }).join('');
     var tijdlijn = R.momenten.map(function (m) { return '<div><b>' + PC.datum(m.datum) + '</b><br>(' + PC.leeftijdTekst(m.leeftijd) + ')<br><span class="muted">' + m.titel + '</span></div>'; }).join('');
     return '<!doctype html><html lang="nl"><head><meta charset="utf-8"><title>Jouw pensioen. Nu en later — ' + naam + '</title><link rel="stylesheet" href="' + css + '">' +
@@ -236,11 +279,12 @@
       '<section class="pg cover"><div style="display:flex;align-items:center;gap:10px;font-weight:900;font-size:18pt">' + merk + '</div><div><h1>Jouw pensioen.<br>Nu en later</h1><p style="font-size:14pt">Persoonlijk rapport voor ' + naam + ' · ' + vandaag + '</p></div><div style="font-size:9pt">' + door + '</div></section>' +
       '<section class="pg"><h2>Wat lees je in dit rapport</h2><ol class="toc"><li>Samenvatting</li><li>Jouw gegevens</li><li>Belangrijke momenten</li><li>Wat je van plan bent</li><li>Goed om te weten</li><li>Contact</li></ol></section>' +
       sec(1, 'Samenvatting', '<p>De betaalbaarheid van je pensioen scoort een: <b>' + R.cijfer + '</b></p><div class="scale">' + scaleHTML(R.cijfer) + '</div><p class="muted">De score is gebaseerd op de gegevens die je hebt ingevuld in de Pensioencijfer tool en de normen van ' + PC.NORMEN.jaar + '.</p>' +
-        '<h3>Jouw Pensioencijfer is een ' + R.cijfer + '</h3><p>' + oordeel(R.cijfer) + '</p><h3>Zo is het cijfer berekend</h3>' + document.getElementById('res-calc').innerHTML +
+        '<h3>Jouw Pensioencijfer is een ' + R.cijfer + '</h3><p>' + oordeel(R.cijfer) + '</p><h3>Zo is het cijfer berekend</h3>' + calcHTML(R) +
         '<h3>Belangrijke momenten</h3><div class="tl">' + tijdlijn + '</div>') +
       sec(2, 'Jouw gegevens', gegevensHTML(S, 'h3')) +
-      sec(3, 'Belangrijke momenten', '<p class="notice">Bedragen zijn per jaar, in euro\'s van nu. Het doel is ' + Math.round(R.doelFactor * 100) + '% van je huidige besteedbare inkomen (' + E(R.besteedbaarNu) + ' per jaar) = ' + E(R.doel) + ' per jaar.</p>' + momentenR) +
+      sec(3, 'Belangrijke momenten', '<p class="notice">Bedragen zijn per jaar, in euro\'s van nu. ' + (R.doelSoort === 'netto' ? 'Het doel is je gewenste netto inkomen van ' + E(R.doel / 12) + ' per maand (' + E(R.doel) + ' per jaar).' : 'Het doel is ' + Math.round(R.doelFactor * 100) + '% van je huidige besteedbare inkomen (' + E(R.besteedbaarNu) + ' per jaar) = ' + E(R.doel) + ' per jaar.') + '</p>' + momentenR) +
       sec(4, 'Wat je van plan bent', (S.plan ? '<p>In de Pensioencijfer tool gaf je zelf aan dat je van plan bent om:</p><p class="quote">' + esc(S.plan) + '</p>' : '') +
+        ((S.acties || []).length ? '<h3>Wat je nu gaat doen</h3><ul class="checklist">' + S.acties.map(function (a) { return '<li>' + esc(a) + '</li>'; }).join('') + '</ul>' : '') +
         '<div class="cols"><h3>Mogelijkheden die je overweegt</h3>' + (S.overwogen.length ? S.overwogen.map(function (o) { return '<h4>' + o + '</h4><p>' + (uitleg[o] || '') + '</p>'; }).join('') : '<p class="muted">Geen opgegeven.</p>') +
         '<h3>Mogelijkheden die je niet overweegt</h3>' + overw.filter(function (o) { return S.overwogen.indexOf(o) < 0; }).map(function (o) { return '<h4>' + o + '</h4><p>' + uitleg[o] + '</p>'; }).join('') +
         '<h4>Advies vragen</h4><p>Je adviseur kan de mogelijkheden op een rij zetten en je helpen om ze te regelen.</p></div>') +
@@ -263,6 +307,31 @@
     w.document.open(); w.document.write(rapportHTML(kopie(S), R)); w.document.close();
     setTimeout(function () { try { w.focus(); w.print(); } catch (e) {} }, 600);
   }
+  /* ---------- vervolgacties vóór het downloaden ---------- */
+  function sluit(d) { if (d.close) d.close(); else d.removeAttribute('open'); }
+  function vraagActies() {
+    var d = $('#dlg-acties'); if (!d) { openRapport(); return; }
+    $$('[name="actie"]', d).forEach(function (c) { c.checked = (S.acties || []).indexOf(c.value) > -1; });
+    $('#nu-downloaden').disabled = !$$('[name="actie"]:checked', d).length;
+    if (d.showModal) d.showModal(); else d.setAttribute('open', '');
+  }
+  function initDialogen() {
+    $$('dialog.dlg').forEach(function (d) {
+      d.addEventListener('click', function (e) {
+        if (e.target === d || e.target.closest('[data-sluit]')) {
+          var naar = e.target.closest && e.target.closest('[data-naar-afspraak]');
+          sluit(d);
+          if (naar) { e.preventDefault(); var a = $('#afspraak'); if (a) a.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+        }
+      });
+    });
+    var da = $('#dlg-acties'); if (!da) return;
+    da.addEventListener('change', function () { $('#nu-downloaden').disabled = !$$('[name="actie"]:checked', da).length; });
+    $('#nu-downloaden').addEventListener('click', function () {
+      S.acties = $$('[name="actie"]:checked', da).map(function (c) { return c.value; });
+      sluit(da); openRapport();
+    });
+  }
   window.PCRapport = { html: rapportHTML };
 
   /* ---------- afspraak ---------- */
@@ -284,12 +353,15 @@
         if (a === 'handmatig') { S = leeg(); vulFormulier(); toon(1); }
         if (a === 'voorbeeld') { S = kopie(PC.VOORBEELD); S.adres = ''; vulFormulier(); toon(7); }
         if (a === 'bewerk') toon(1);
-        if (a === 'rapport') openRapport();
+        if (a === 'rapport') vraagActies();
         if (a === 'opnieuw') { S = leeg(); vulFormulier(); toon(0); }
         if (a === 'add-v') { lees('vermogen', true); S.verplichtingen.push({ soort: 'Studieschuld' }); renderVerplichtingen(); }
+        if (a === 'add-r') { lees('vermogen', true); S.lijfrentes.push({}); renderLijfrentes(); }
         if (a === 'add-l') { lees('woning', true); S.leningdelen.push({ vorm: 'annuitair' }); renderLeningdelen(); }
       }
       var dv = e.target.closest('[data-del-v]'); if (dv) { lees('vermogen', true); S.verplichtingen.splice(+dv.getAttribute('data-del-v'), 1); renderVerplichtingen(); }
+      var dr = e.target.closest('[data-del-r]'); if (dr) { lees('vermogen', true); S.lijfrentes.splice(+dr.getAttribute('data-del-r'), 1); renderLijfrentes(); }
+      var mi = e.target.closest('[data-meer]'); if (mi) meerInfo(mi.getAttribute('data-meer'));
       var dl = e.target.closest('[data-del-l]'); if (dl) { lees('woning', true); S.leningdelen.splice(+dl.getAttribute('data-del-l'), 1); renderLeningdelen(); }
     });
     $('#pc-tool').addEventListener('change', function (e) {
@@ -305,6 +377,7 @@
     });
     $('#per').addEventListener('change', function (e) { perMaand = e.target.value === 'maand'; renderResultaat(); });
     $('#afspraak').addEventListener('submit', afspraak);
+    initDialogen();
     vulFormulier();
     if (/[?&]voorbeeld/.test(location.search)) { S = kopie(PC.VOORBEELD); vulFormulier(); toon(8); } else toon(0);
   });

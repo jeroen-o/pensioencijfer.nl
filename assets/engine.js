@@ -20,7 +20,8 @@
     maxAftrekTarief: 0.3756,
     vroegpensioenKortingPerJaar: 0.065, // actuariële verlaging per jaar eerder (indicatief)
     factorAlleenstaand: 0.73,
-    uitkeerJarenVermogen: 23, // eigen vermogen verspreid over pensioenperiode
+    uitkeerJarenVermogen: 23,
+    uitkeerJarenLijfrente: 20, // lijfrentekapitaal als belaste uitkering over 20 jaar (indicatief, zonder rendement) // eigen vermogen verspreid over pensioenperiode
     minimumBesteedbaar: { alleen: 15000, samen: 21600 }, // per jaar na vaste lasten (indicatief)
     jaarruimte: { maxGrondslag: 137800, franchise: 19172, perc: 0.30, factorA: 6.27, max: 35589 }
   };
@@ -131,9 +132,10 @@
       basisP = p.opgebouwd + (p.pensioen - p.opgebouwd) * deel;
     }
     var pens = basisP * Math.pow(1 - NORMEN.vroegpensioenKortingPerJaar, jarenEerder);
-    if (d < aowD) return { bruto: pens, netto: netto(pens, {}), fase: 'vroegpensioen', pensioen: pens, aow: 0 };
+    var lijf = (p.polissen || []).reduce(function (t, l) { return t + (!l.datum || d >= l.datum ? l.kapitaal / NORMEN.uitkeerJarenLijfrente : 0); }, 0);
+    if (d < aowD) return { bruto: pens + lijf, netto: netto(pens + lijf, {}), fase: 'vroegpensioen', pensioen: pens, aow: 0, lijfrente: lijf };
     var aow = p.aowOverride || (partnerAanwezig ? NORMEN.aow.samenwonend : NORMEN.aow.alleenstaand);
-    return { bruto: pens + aow, netto: netto(pens + aow, { aowGerechtigd: true, alleenstaand: !partnerAanwezig }), fase: 'pensioen', pensioen: pens, aow: aow };
+    return { bruto: pens + aow + lijf, netto: netto(pens + aow + lijf, { aowGerechtigd: true, alleenstaand: !partnerAanwezig }), fase: 'pensioen', pensioen: pens, aow: aow, lijfrente: lijf };
   }
 
   function lastenOp(data, d, opt) {
@@ -164,9 +166,18 @@
       leningdelen: (input.woning === 'koop' ? (input.leningdelen || []) : []).map(prepLening),
       huur: input.woning === 'huur' ? parseEuro(input.huur) : 0
     };
-    var vermogen = parseEuro(input.eigenGeld) + parseEuro(input.kapitaal);
-    var vermogenJ = vermogen / NORMEN.uitkeerJarenVermogen;
+    // lijfrentes/polissen: verwacht eindkapitaal (of anders het opgebouwde kapitaal); uitkering is belast in box 1
+    var polissen = (input.lijfrentes || []).map(function (l) { return { kapitaal: parseEuro(l.eind) || parseEuro(l.opgebouwd), datum: parseDatum(l.datum) }; }).filter(function (l) { return l.kapitaal > 0; });
+    if (!polissen.length && parseEuro(input.kapitaal)) polissen = [{ kapitaal: parseEuro(input.kapitaal), datum: parseDatum(input.kapitaalDatum) }];
+    var kapitaal = polissen.reduce(function (t, l) { return t + l.kapitaal; }, 0);
+    p1.polissen = polissen;
+    // vrij vermogen: het deel dat je inzet als aanvulling wordt over 23 jaar verdeeld (netto)
+    var vermogenBasis = parseEuro(input.vermogenPensioen) || parseEuro(input.eigenGeld);
+    var inzet = input.vermogenInzet !== undefined && String(input.vermogenInzet).trim() !== '' ? Math.min(parseEuro(input.vermogenInzet), Math.max(vermogenBasis, parseEuro(input.vermogenInzet))) : vermogenBasis;
+    var vermogen = vermogenBasis + kapitaal;
+    var vermogenJ = inzet / NORMEN.uitkeerJarenVermogen;
     var doelFactor = input.wens || 0.85;
+    var doelNetto = parseEuro(input.wensNetto) * 12; // optioneel: gewenst netto inkomen per jaar
 
     function huishouden(d, opties) {
       opties = opties || {};
@@ -181,15 +192,15 @@
     }
 
     var start = huishouden(nu);
-    var B0 = Math.max(1, start.besteedbaar), doel = B0 * doelFactor;
+    var B0 = Math.max(1, start.besteedbaar), doel = doelNetto > 0 ? doelNetto : B0 * doelFactor;
     var minimum = p2 ? NORMEN.minimumBesteedbaar.samen : NORMEN.minimumBesteedbaar.alleen;
 
     function scoor(h, opt) {
       // na overlijden van een partner heeft de achterblijver minder nodig: doel x 0,73 (gangbare equivalentiefactor paar -> alleenstaande)
-      var d1 = opt && opt.alleen ? doel * NORMEN.factorAlleenstaand : doel, q = h.besteedbaar / d1, c = cijferUitRatio(q);
+      var d1 = opt && opt.alleen ? doel * NORMEN.factorAlleenstaand : doel, waarde = doelNetto > 0 ? h.netto : h.besteedbaar, q = waarde / d1, c = cijferUitRatio(q);
       var onderMin = h.besteedbaar < (opt && opt.alleen ? NORMEN.minimumBesteedbaar.alleen : minimum);
       if (onderMin) c = Math.min(c, 4);
-      return { cijfer: c, ratio: q, onderMinimum: onderMin, doel: d1 };
+      return { cijfer: c, ratio: q, onderMinimum: onderMin, doel: d1, waarde: waarde, verschil: waarde - d1 };
     }
 
     var momenten = [];
@@ -261,7 +272,7 @@
 
     return {
       peildatum: nu, cijfer: cijfer, basis: basis, correcties: correcties, momenten: momenten, levens: levens,
-      nu: start, doel: doel, doelFactor: doelFactor, besteedbaarNu: B0, minimum: minimum, vermogen: vermogen,
+      nu: start, doel: doel, doelFactor: doelFactor, doelSoort: doelNetto > 0 ? 'netto' : 'besteedbaar', kapitaal: kapitaal, vermogenInzet: inzet, besteedbaarNu: B0, minimum: minimum, vermogen: vermogen,
       jij: p1, partner: p2, aowJij: aow1, tips: tips(input, { basis: basis, momenten: momenten, restschuld: restschuld, vermogen: vermogen, B0: B0, doel: doel, p1: p1, p2: p2, data: data })
     };
   }
@@ -289,7 +300,7 @@
     var t = [];
     var aowM = r.momenten.filter(function (m) { return m.id === 'aow'; })[0];
     if (aowM && aowM.s && aowM.s.ratio < 1) {
-      var tekortJ = Math.max(0, r.doel - aowM.h.besteedbaar);
+      var tekortJ = Math.max(0, -aowM.s.verschil);
       t.push({ k: 'Extra sparen of beleggen', t: 'Om je doel op je AOW-leeftijd te halen, kom je ongeveer ' + euro(tekortJ) + ' per jaar netto tekort. Sparen of beleggen voor later geeft je flexibiliteit: je bepaalt zelf wanneer je het geld gebruikt.' });
       t.push({ k: 'Jaarruimte benutten (lijfrente)', t: 'Heb je een pensioengat? Dan heb je mogelijk jaarruimte. Een inleg in een lijfrente of bankspaarproduct is dan aftrekbaar van je inkomen. Bereken je jaarruimte met de tool op deze site.' });
     }
@@ -306,7 +317,8 @@
     metPartner: true, woning: 'koop', wens: 0.85,
     jij: { naam: 'Hans Kelder', geboortedatum: '1980-01-01', inkomen: 54432, pensioen: 13500, opgebouwd: 10000, eerder: 0, nabestaanden: 6000 },
     partner: { naam: 'Partner', geboortedatum: '1991-01-01', inkomen: 38000, pensioen: 9000, opgebouwd: 4500, eerder: 0, nabestaanden: 4000 },
-    eigenGeld: 5000, kapitaal: 25000, kapitaalDatum: '2047-01-01',
+    eigenGeld: 5000, vermogenPensioen: '', vermogenInzet: '', wensNetto: '',
+    lijfrentes: [{ opgebouwd: 12000, eind: 25000, datum: '2047-01-01' }],
     verplichtingen: [
       { soort: 'Studieschuld', maand: 95, einddatum: '2045-01-01' },
       { soort: 'Krediet', maand: 60, einddatum: '2029-01-01' },
