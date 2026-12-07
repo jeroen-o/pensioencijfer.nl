@@ -126,7 +126,10 @@
 
   /* ---------- Pensioencijfer ---------- */
   var SCHAAL = [[1.20, 10], [1.10, 9], [1.00, 8], [0.92, 7], [0.85, 6], [0.78, 5], [0.70, 4], [0.60, 3], [0.50, 2]];
-  function cijferUitRatio(q) { for (var i = 0; i < SCHAAL.length; i++) if (q >= SCHAAL[i][0]) return SCHAAL[i][1]; return 1; }
+  // we tonen nooit lager dan een 3 en nooit hoger dan een 8
+  var CIJFER_MIN = 3, CIJFER_MAX = 8;
+  function begrens(c) { return Math.max(CIJFER_MIN, Math.min(CIJFER_MAX, c)); }
+  function cijferUitRatio(q) { for (var i = 0; i < SCHAAL.length; i++) if (q >= SCHAAL[i][0]) return begrens(SCHAAL[i][1]); return CIJFER_MIN; }
 
   function persoonsInkomen(p, d, partnerAanwezig, hh) {
     // bruto en netto jaarinkomen van persoon p op datum d
@@ -219,6 +222,11 @@
     var opMinimum = !(doelNetto > 0) && B0 * doelFactor < minimum;
     var doel = doelNetto > 0 ? doelNetto : opMinimum ? minimum : B0 * doelFactor;
 
+    // van alleen AOW kun je niet leven: is er na pensionering vrijwel geen ander inkomen dan AOW (minder dan 10% erbovenop), dan is het cijfer een 3
+    function alleenAOW(h) {
+      var aow = [h.jij, h.partner].reduce(function (t, x) { return t + (x && x.fase === 'pensioen' ? x.aow || 0 : 0); }, 0);
+      return aow > 0 && (h.bruto - aow + h.vermogen) < 0.1 * aow;
+    }
     function scoor(h, opt) {
       // na overlijden van een partner heeft de achterblijver minder nodig: doel x 0,73 (gangbare equivalentiefactor paar -> alleenstaande)
       var min1 = opt && opt.alleen ? NORMEN.minimumBesteedbaar.alleen : minimum;
@@ -229,14 +237,16 @@
         var dN = Math.max(d1, h.lasten + min1); opgehoogd = dN > d1 + 0.5; d1 = dN;
         var q1 = h.besteedbaar / Math.max(1, d1 - h.lasten), c1 = cijferUitRatio(q1), om = h.besteedbaar < min1;
         if (om) c1 = Math.min(c1, 4);
-        return { cijfer: c1, ratio: q1, onderMinimum: om, doel: d1, waarde: h.netto, verschil: h.netto - d1, opgehoogd: opgehoogd };
+        var aa1 = alleenAOW(h); if (aa1) c1 = CIJFER_MIN;
+        return { alleenAOW: aa1, cijfer: c1, ratio: q1, onderMinimum: om, doel: d1, waarde: h.netto, verschil: h.netto - d1, opgehoogd: opgehoogd };
       }
       if (opMinimum) d1 = min1;
       var q = waarde / d1, c = cijferUitRatio(q);
       if (opMinimum) c = Math.min(c, 6);
       var onderMin = h.besteedbaar < min1;
       if (onderMin) c = Math.min(c, 4);
-      return { cijfer: c, ratio: q, onderMinimum: onderMin, doel: d1, waarde: waarde, verschil: waarde - d1 };
+      var aa = alleenAOW(h); if (aa) c = CIJFER_MIN;
+      return { alleenAOW: aa, cijfer: c, ratio: q, onderMinimum: onderMin, doel: d1, waarde: waarde, verschil: waarde - d1 };
     }
 
     var momenten = [];
@@ -322,11 +332,11 @@
     if (levens.some(function (l) { return /^ovl/.test(l.id) && l.s.cijfer <= 4; })) correcties.push({ d: -1, t: 'Bij overlijden van jou of je partner wordt het inkomen van de achterblijver erg krap.' });
     if (vermogen >= B0 && !restschuld) correcties.push({ d: +1, t: 'Je hebt een financiële buffer van minstens één jaar besteedbaar inkomen (' + euro(vermogen) + ').' });
     var totaalCorr = correcties.reduce(function (s, c) { return s + c.d; }, 0);
-    var cijfer = Math.max(1, Math.min(10, basis + totaalCorr));
+    var cijfer = begrens(basis + totaalCorr);
 
     return {
       peildatum: nu, cijfer: cijfer, basis: basis, correcties: correcties, momenten: momenten, levens: levens,
-      nu: start, opMinimum: opMinimum, doel: doel, doelFactor: doelFactor, doelSoort: doelNetto > 0 ? 'netto' : 'besteedbaar', kapitaal: kapitaal, vermogenInzet: inzet, besteedbaarNu: B0, minimum: minimum, vermogen: vermogen,
+      nu: start, alleenAOW: tellend.some(function (m) { return m.s.alleenAOW; }), begrensd: cijfer !== basis + totaalCorr, opMinimum: opMinimum, doel: doel, doelFactor: doelFactor, doelSoort: doelNetto > 0 ? 'netto' : 'besteedbaar', kapitaal: kapitaal, vermogenInzet: inzet, besteedbaarNu: B0, minimum: minimum, vermogen: vermogen,
       jij: p1, partner: p2, aowJij: aow1, tips: tips(input, { basis: basis, momenten: momenten, restschuld: restschuld, vermogen: vermogen, B0: B0, doel: doel, p1: p1, p2: p2, data: data })
     };
   }

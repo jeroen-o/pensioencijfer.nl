@@ -275,6 +275,7 @@
     var d = $('#dlg-moment'); if (d.showModal) d.showModal(); else d.setAttribute('open', '');
   }
   function minTekst(R) {
+    if (R.alleenAOW) return '<span class="notice afm" style="display:block;margin-top:12px"><b>Je hebt na je pensioen (vrijwel) alleen AOW.</b> Van alleen AOW kun je niet goed leven: er is weinig ruimte voor meer dan het hoogst noodzakelijke en geen buffer voor tegenvallers. Daarom is je cijfer een 3. Heb je wel pensioen, een lijfrente of spaargeld? Vul die gegevens dan aan.</span>';
     if (!R.opMinimum) return '';
     var mn = PC.NORMEN.minimumBesteedbaar;
     return '<span class="notice" style="display:block;margin-top:12px"><b>Je huidige besteedbare inkomen is lager dan het minimum.</b> Het is daarom geen goede maatstaf voor later. We vergelijken je inkomen na pensioen met het bedrag dat je volgens het Nibud minimaal nodig hebt naast je woonlasten (' + E((R.partner ? mn.samen : mn.alleen) / 12) + ' per maand, ' + mn.bron + '). Het cijfer per moment is dan hoogstens een 6. Heb je (nog) geen inkomen ingevuld? Vul je gegevens aan voor een beter beeld.</span>';
@@ -295,7 +296,7 @@
   function calcHTML(R) {
     return '<div class="calc-breakdown"><span class="n">' + R.basis + '</span><span><b>Basiscijfer</b> — het laagste cijfer op de momenten na je pensionering</span>' +
       R.correcties.map(function (c) { return '<span class="n">' + (c.d > 0 ? '+' : '−') + Math.abs(c.d) + '</span><span>' + c.t + '</span>'; }).join('') +
-      '<span class="n" style="background:var(--geel);color:#000">' + R.cijfer + '</span><span><b>Jouw Pensioencijfer</b></span></div>';
+      '<span class="n" style="background:var(--geel);color:#000">' + R.cijfer + '</span><span><b>Jouw Pensioencijfer</b>' + (R.begrensd ? ' — we geven nooit lager dan een 3 of hoger dan een 8' : '') + '</span></div>';
   }
   function renderResultaat() {
     var inp = kopie(S); R = PC.bereken(inp);
