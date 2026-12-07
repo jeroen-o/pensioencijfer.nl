@@ -14,6 +14,7 @@
 ## Pagina's
 - [Home](https://pensioencijfer.nl/)
 - [Bepaal je pensioencijfer](https://pensioencijfer.nl/bepaal-je-pensioencijfer/)
+- [Uitleg pensioen](https://pensioencijfer.nl/uitleg-pensioen/)
 - [Voor deelnemers](https://pensioencijfer.nl/voor-deelnemers/)
 - [Voor adviseurs](https://pensioencijfer.nl/voor-pensioenadviseurs/)
 - [Voor pensioenuitvoerders](https://pensioencijfer.nl/voor-pensioenuitvoerders/)
