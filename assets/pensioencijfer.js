@@ -274,6 +274,11 @@
       '<p class="hint" style="margin-top:12px">Bedragen ' + per + ', in euro\'s van nu. Dit is een indicatie op basis van je eigen gegevens en geen advies.</p>';
     var d = $('#dlg-moment'); if (d.showModal) d.showModal(); else d.setAttribute('open', '');
   }
+  function minTekst(R) {
+    if (!R.opMinimum) return '';
+    var mn = PC.NORMEN.minimumBesteedbaar;
+    return '<span class="notice" style="display:block;margin-top:12px"><b>Je huidige besteedbare inkomen is lager dan het minimum.</b> Het is daarom geen goede maatstaf voor later. We vergelijken je inkomen na pensioen met het bedrag dat je volgens het Nibud minimaal nodig hebt naast je woonlasten (' + E((R.partner ? mn.samen : mn.alleen) / 12) + ' per maand, ' + mn.bron + '). Het cijfer per moment is dan hoogstens een 6. Heb je (nog) geen inkomen ingevuld? Vul je gegevens aan voor een beter beeld.</span>';
+  }
   function calcHTML(R) {
     return '<div class="calc-breakdown"><span class="n">' + R.basis + '</span><span><b>Basiscijfer</b> — het laagste cijfer op de momenten na je pensionering</span>' +
       R.correcties.map(function (c) { return '<span class="n">' + (c.d > 0 ? '+' : '−') + Math.abs(c.d) + '</span><span>' + c.t + '</span>'; }).join('') +
@@ -283,9 +288,9 @@
     var inp = kopie(S); R = PC.bereken(inp);
     $('#res-scale').innerHTML = scaleHTML(R.cijfer);
     $('#res-cijfer').textContent = R.cijfer;
-    $('#res-oordeel').textContent = oordeel(R.cijfer);
+    $('#res-oordeel').innerHTML = oordeel(R.cijfer) + minTekst(R);
     $('#res-calc').innerHTML = calcHTML(R);
-    $('#res-nu').innerHTML = '<div class="amounts"><span>Netto inkomen huishouden nu</span><b>' + b(R.nu.netto) + '</b><span>Vaste lasten nu (netto)</span><b>− ' + b(R.nu.lasten) + '</b><span>Besteedbaar nu</span><b>' + b(R.besteedbaarNu) + '</b><span>Jouw doel na pensioen (' + (R.doelSoort === 'netto' ? 'gewenst netto inkomen' : Math.round(R.doelFactor * 100) + '% van besteedbaar') + ')</span><b>' + b(R.doel) + '</b></div>';
+    $('#res-nu').innerHTML = '<div class="amounts"><span>Netto inkomen huishouden nu</span><b>' + b(R.nu.netto) + '</b><span>Vaste lasten nu (netto)</span><b>− ' + b(R.nu.lasten) + '</b><span>Besteedbaar nu</span><b>' + b(R.besteedbaarNu) + '</b><span>Jouw doel na pensioen (' + (R.doelSoort === 'netto' ? 'gewenst netto inkomen' : R.opMinimum ? 'Nibud-minimum' : Math.round(R.doelFactor * 100) + '% van besteedbaar') + ')</span><b>' + b(R.doel) + '</b></div>';
     var mn = PC.NORMEN.minimumBesteedbaar, mj = R.partner ? mn.samen : mn.alleen;
     if (R.doelSoort === 'netto') $('#res-nu').innerHTML += '<p class="hint" style="margin-top:10px">Je vaste lasten tellen mee: per moment vergelijken we wat je overhoudt na je vaste lasten. Het doel is nooit lager dan je vaste lasten plus ' + E(mj / 12) + ' per maand (' + mn.bron + ', uitgaven naast de woonlasten).' +
       (R.momenten.concat(R.levens).some(function (m) { return m.s && m.s.opgehoogd; }) ? ' <b>Op een of meer momenten is je gewenste bedrag daarvoor te laag; daar rekenen we met het hogere bedrag.</b>' : '') + '</p>';
@@ -335,10 +340,10 @@
       '<section class="pg cover"><div style="display:flex;align-items:center;gap:10px;font-weight:900;font-size:18pt">' + merk + '</div><div><h1>Jouw pensioen.<br>Nu en later</h1><p style="font-size:14pt">Persoonlijk rapport voor ' + naam + ' · ' + vandaag + '</p></div><div style="font-size:9pt">' + door + '</div></section>' +
       '<section class="pg"><h2>Wat lees je in dit rapport</h2><ol class="toc"><li>Samenvatting</li><li>Jouw gegevens</li><li>Belangrijke momenten</li><li>Wat je van plan bent</li><li>Goed om te weten</li><li>Contact</li></ol></section>' +
       sec(1, 'Samenvatting', '<p>De betaalbaarheid van je pensioen scoort een: <b>' + R.cijfer + '</b></p><div class="scale">' + scaleHTML(R.cijfer) + '</div><p class="muted">De score is gebaseerd op de gegevens die je hebt ingevuld in de Pensioencijfer tool en de normen van ' + PC.NORMEN.jaar + '.</p>' +
-        '<h3>Jouw Pensioencijfer is een ' + R.cijfer + '</h3><p>' + oordeel(R.cijfer) + '</p><h3>Zo is het cijfer berekend</h3>' + calcHTML(R) +
+        '<h3>Jouw Pensioencijfer is een ' + R.cijfer + '</h3><p>' + oordeel(R.cijfer) + '</p>' + minTekst(R) + '<h3>Zo is het cijfer berekend</h3>' + calcHTML(R) +
         '<h3>Belangrijke momenten</h3><div class="tl">' + tijdlijn + '</div>') +
       sec(2, 'Jouw gegevens', gegevensHTML(S, 'h3')) +
-      sec(3, 'Belangrijke momenten', '<p class="notice">Bedragen zijn per jaar, in euro\'s van nu. ' + (R.doelSoort === 'netto' ? 'Het doel is je gewenste netto inkomen van ' + E(R.doel / 12) + ' per maand (' + E(R.doel) + ' per jaar). Je vaste lasten tellen mee: het doel is per moment minstens je vaste lasten plus het minimum volgens de ' + PC.NORMEN.minimumBesteedbaar.bron + '.' : 'Het doel is ' + Math.round(R.doelFactor * 100) + '% van je huidige besteedbare inkomen (' + E(R.besteedbaarNu) + ' per jaar) = ' + E(R.doel) + ' per jaar.') + '</p>' + momentenR + levensR) +
+      sec(3, 'Belangrijke momenten', '<p class="notice">Bedragen zijn per jaar, in euro\'s van nu. ' + (R.doelSoort === 'netto' ? 'Het doel is je gewenste netto inkomen van ' + E(R.doel / 12) + ' per maand (' + E(R.doel) + ' per jaar). Je vaste lasten tellen mee: het doel is per moment minstens je vaste lasten plus het minimum volgens de ' + PC.NORMEN.minimumBesteedbaar.bron + '.' : R.opMinimum ? 'Het doel is het minimum volgens de ' + PC.NORMEN.minimumBesteedbaar.bron + ': ' + E(R.doel) + ' per jaar naast je woonlasten.' : 'Het doel is ' + Math.round(R.doelFactor * 100) + '% van je huidige besteedbare inkomen (' + E(R.besteedbaarNu) + ' per jaar) = ' + E(R.doel) + ' per jaar.') + '</p>' + momentenR + levensR) +
       sec(4, 'Wat je van plan bent', (S.plan ? '<p>In de Pensioencijfer tool gaf je zelf aan dat je van plan bent om:</p><p class="quote">' + esc(S.plan) + '</p>' : '') +
         ((S.acties || []).length ? '<h3>Wat je nu gaat doen</h3><ul class="checklist">' + S.acties.map(function (a) { return '<li>' + esc(a) + '</li>'; }).join('') + '</ul>' : '') +
         '<div class="cols"><h3>Mogelijkheden die je overweegt</h3>' + (S.overwogen.length ? S.overwogen.map(function (o) { return '<h4>' + o + '</h4><p>' + (uitleg[o] || '') + '</p>'; }).join('') : '<p class="muted">Geen opgegeven.</p>') +

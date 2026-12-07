@@ -206,8 +206,12 @@
     }
 
     var start = huishouden(nu);
-    var B0 = Math.max(1, start.besteedbaar), doel = doelNetto > 0 ? doelNetto : B0 * doelFactor;
+    var B0 = Math.max(1, start.besteedbaar);
     var minimum = p2 ? NORMEN.minimumBesteedbaar.samen : NORMEN.minimumBesteedbaar.alleen;
+    // is je huidige besteedbare inkomen (x je wens) lager dan het Nibud-minimum? Dan is dat geen bruikbare maatstaf:
+    // we vergelijken met het minimum en het cijfer is dan hoogstens een 6
+    var opMinimum = !(doelNetto > 0) && B0 * doelFactor < minimum;
+    var doel = doelNetto > 0 ? doelNetto : opMinimum ? minimum : B0 * doelFactor;
 
     function scoor(h, opt) {
       // na overlijden van een partner heeft de achterblijver minder nodig: doel x 0,73 (gangbare equivalentiefactor paar -> alleenstaande)
@@ -221,7 +225,9 @@
         if (om) c1 = Math.min(c1, 4);
         return { cijfer: c1, ratio: q1, onderMinimum: om, doel: d1, waarde: h.netto, verschil: h.netto - d1, opgehoogd: opgehoogd };
       }
+      if (opMinimum) d1 = min1;
       var q = waarde / d1, c = cijferUitRatio(q);
+      if (opMinimum) c = Math.min(c, 6);
       var onderMin = h.besteedbaar < min1;
       if (onderMin) c = Math.min(c, 4);
       return { cijfer: c, ratio: q, onderMinimum: onderMin, doel: d1, waarde: waarde, verschil: waarde - d1 };
@@ -314,7 +320,7 @@
 
     return {
       peildatum: nu, cijfer: cijfer, basis: basis, correcties: correcties, momenten: momenten, levens: levens,
-      nu: start, doel: doel, doelFactor: doelFactor, doelSoort: doelNetto > 0 ? 'netto' : 'besteedbaar', kapitaal: kapitaal, vermogenInzet: inzet, besteedbaarNu: B0, minimum: minimum, vermogen: vermogen,
+      nu: start, opMinimum: opMinimum, doel: doel, doelFactor: doelFactor, doelSoort: doelNetto > 0 ? 'netto' : 'besteedbaar', kapitaal: kapitaal, vermogenInzet: inzet, besteedbaarNu: B0, minimum: minimum, vermogen: vermogen,
       jij: p1, partner: p2, aowJij: aow1, tips: tips(input, { basis: basis, momenten: momenten, restschuld: restschuld, vermogen: vermogen, B0: B0, doel: doel, p1: p1, p2: p2, data: data })
     };
   }
