@@ -78,8 +78,8 @@
     var d = new Date(geb.getFullYear(), geb.getMonth() + m, geb.getDate());
     return d;
   }
-  // AOW-leeftijd is vastgesteld t/m 2031 (67 jaar en 3 maanden): geboren vóór 1 oktober 1964
-  function aowDefinitief(geb) { return geb < new Date(1964, 9, 1); }
+  // AOW-leeftijd is vastgesteld t/m 2032 (67 jaar en 3 maanden, bron: Rijksoverheid): geboren vóór 1 oktober 1965
+  function aowDefinitief(geb) { return geb < new Date(1965, 9, 1); }
 
   /* ---------- belasting ---------- */
   function heffing(inkomen, aowGerechtigd) {
