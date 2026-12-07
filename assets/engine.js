@@ -28,6 +28,8 @@
     // Nibud minimum-voorbeeldbegroting juli 2025, AOW-huishouden: alle uitgaven behalve huur, incl. lokale lasten zonder kwijtschelding
     // alleenstaande 1.733 - 636 + 56 = 1.153 p/m; twee personen 2.440 - 670 + 76 = 1.846 p/m
     minimumBesteedbaar: { alleen: 13836, samen: 22152, bron: 'Nibud minimum-voorbeeldbegroting juli 2025' },
+    // wettelijk sociaal minimum (Toeslagenwet), bruto per maand per 1 juli 2026, van 21 jaar tot de AOW-leeftijd (bron: UWV). Vanaf de AOW-leeftijd is de AOW het sociaal minimum.
+    sociaalMinimum: { alleen: 1669.31, samen: 2337.00, woningdeler: 1086.20, peil: '1 juli 2026' },
     // minimaal bestedingspatroon per maand (Nibud, juli 2025, AOW-huishouden; zonder huur): [post, alleenstaande, twee personen]
     nibudPosten: [['Energie en water', 171, 195], ['Lokale lasten (zonder kwijtschelding)', 56, 76], ['Telefoon, televisie en internet', 64, 74], ['Zorgverzekering', 179, 358],
       ['Overige verzekeringen en bankkosten', 18, 29], ['Vervoer', 19, 37], ['Kleding, inboedel en onderhoud', 181, 254], ['Zelfzorg en eigen risico', 41, 77],
@@ -250,6 +252,7 @@
     }
 
     var momenten = [];
+    function onderSM(n) { return ' <b>Let op:</b> je bruto inkomen ligt dan onder het wettelijk sociaal minimum van ' + euro(n) + ' bruto per maand (tot de AOW-leeftijd, peildatum ' + NORMEN.sociaalMinimum.peil + ').'; }
     var aow1 = aowDatum(p1.geb);
     var stop1 = p1.stopDatum || aow1;
     // 5 jaar voor je pensioen (scenario)
@@ -260,11 +263,12 @@
       momenten.push({ id: 'vijf', datum: vijf, leeftijd: leeftijdOp(p1.geb, vijf), titel: '5 jaar voor je AOW-leeftijd', scenario: true,
         tekst: 'Stop je 5 jaar eerder met werken? Dan gaat je pensioen eerder in en is het lager. Tot je AOW-leeftijd ontvang je nog geen AOW.',
         bruto: r5.bruto, nettoBedrag: r5.netto });
+      if (!p2 && r5.bruto / 12 < NORMEN.sociaalMinimum.alleen) momenten[momenten.length - 1].tekst += onderSM(NORMEN.sociaalMinimum.alleen);
     }
     if (stop1 < aow1 && stop1 > nu) {
       var hS = huishouden(stop1), sS = scoor(hS);
       momenten.push({ id: 'stop', datum: stop1, leeftijd: leeftijdOp(p1.geb, stop1), titel: 'Je gewenste pensioendatum', telt: true, h: hS, s: sS,
-        tekst: 'Je stopt eerder met werken dan je AOW-leeftijd. Je pensioen is daardoor lager en de AOW start nog niet.', bruto: hS.bruto, nettoBedrag: hS.netto });
+        tekst: 'Je stopt eerder met werken dan je AOW-leeftijd. Je pensioen is daardoor lager en de AOW start nog niet.' + (hS.bruto / 12 < (p2 ? NORMEN.sociaalMinimum.samen : NORMEN.sociaalMinimum.alleen) ? onderSM(p2 ? NORMEN.sociaalMinimum.samen : NORMEN.sociaalMinimum.alleen) : ''), bruto: hS.bruto, nettoBedrag: hS.netto });
     }
     var hA = huishouden(new Date(Math.max(aow1, nu))), sA = scoor(hA);
     momenten.push({ id: 'aow', datum: aow1, leeftijd: leeftijdOp(p1.geb, aow1), titel: 'Jouw AOW-leeftijd', telt: true, basis: true, h: hA, s: sA,
