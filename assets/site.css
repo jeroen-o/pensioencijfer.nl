@@ -268,3 +268,4 @@ dialog.dlg::backdrop{background:rgba(1,1,1,.6)}
 @media(max-width:900px){.beg{grid-template-columns:1fr}.beg-res{position:static}}
 @media(max-width:480px){.beg-rij{grid-template-columns:1fr}}
 .hero[data-n="67"]::before{font-size:150px;letter-spacing:-4px}
+#rm-inhoud table{table-layout:fixed;width:100%}#rm-inhoud td{overflow-wrap:anywhere;vertical-align:top}#rm-inhoud code{overflow-wrap:anywhere}
