@@ -269,3 +269,5 @@ dialog.dlg::backdrop{background:rgba(1,1,1,.6)}
 @media(max-width:480px){.beg-rij{grid-template-columns:1fr}}
 .hero[data-n="67"]::before{font-size:150px;letter-spacing:-4px}
 #rm-inhoud table{table-layout:fixed;width:100%}#rm-inhoud td{overflow-wrap:anywhere;vertical-align:top}#rm-inhoud code{overflow-wrap:anywhere}
+
+a.toolcard{display:block;text-decoration:none;color:inherit}a.toolcard:hover{border-color:var(--k)}a.toolcard:hover h3{text-decoration:underline}a.toolcard h3{margin-top:12px}
