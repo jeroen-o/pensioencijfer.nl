@@ -19,6 +19,7 @@
 - [Voor adviseurs](https://pensioencijfer.nl/voor-pensioenadviseurs/)
 - [Voor pensioenuitvoerders](https://pensioencijfer.nl/voor-pensioenuitvoerders/)
 - [Use cases](https://pensioencijfer.nl/voor-pensioenuitvoerders/use-cases/)
+- [Pensioenbegroting](https://pensioencijfer.nl/pensioenbegroting/)
 - [Tools](https://pensioencijfer.nl/tools/)
 - [Demo](https://pensioencijfer.nl/demo/)
 - [In de pers](https://pensioencijfer.nl/in-de-pers/)
