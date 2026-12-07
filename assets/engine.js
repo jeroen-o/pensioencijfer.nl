@@ -28,6 +28,12 @@
     // Nibud minimum-voorbeeldbegroting juli 2025, AOW-huishouden: alle uitgaven behalve huur, incl. lokale lasten zonder kwijtschelding
     // alleenstaande 1.733 - 636 + 56 = 1.153 p/m; twee personen 2.440 - 670 + 76 = 1.846 p/m
     minimumBesteedbaar: { alleen: 13836, samen: 22152, bron: 'Nibud minimum-voorbeeldbegroting juli 2025' },
+    // minimaal bestedingspatroon per maand (Nibud, juli 2025, AOW-huishouden; zonder huur): [post, alleenstaande, twee personen]
+    nibudPosten: [['Energie en water', 171, 195], ['Lokale lasten (zonder kwijtschelding)', 56, 76], ['Telefoon, televisie en internet', 64, 74], ['Zorgverzekering', 179, 358],
+      ['Overige verzekeringen en bankkosten', 18, 29], ['Vervoer', 19, 37], ['Kleding, inboedel en onderhoud', 181, 254], ['Zelfzorg en eigen risico', 41, 77],
+      ['Voeding', 264, 481], ['Persoonlijke verzorging, schoonmaak en diversen', 38, 68], ['Sociale participatie', 122, 197]],
+    // inkomen in dezelfde Nibud-begroting per maand: AOW, vakantietoeslag, zorgtoeslag en huurtoeslag
+    nibudInkomen: { alleen: 2135, samen: 2883, huurAlleen: 636, huurSamen: 670 },
     jaarruimte: { maxGrondslag: 137800, franchise: 19172, perc: 0.30, factorA: 6.27, max: 35589 }
   };
 

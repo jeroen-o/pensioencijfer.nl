@@ -279,6 +279,19 @@
     var mn = PC.NORMEN.minimumBesteedbaar;
     return '<span class="notice" style="display:block;margin-top:12px"><b>Je huidige besteedbare inkomen is lager dan het minimum.</b> Het is daarom geen goede maatstaf voor later. We vergelijken je inkomen na pensioen met het bedrag dat je volgens het Nibud minimaal nodig hebt naast je woonlasten (' + E((R.partner ? mn.samen : mn.alleen) / 12) + ' per maand, ' + mn.bron + '). Het cijfer per moment is dan hoogstens een 6. Heb je (nog) geen inkomen ingevuld? Vul je gegevens aan voor een beter beeld.</span>';
   }
+  function nibudHTML(R) {
+    var N = PC.NORMEN, k = R.partner ? 2 : 1, tot = N.nibudPosten.reduce(function (t, r) { return t + r[k]; }, 0);
+    var m = R.momenten.filter(function (x) { return x.id === 'aow'; })[0]; if (!m || !m.h) return '';
+    var lasten = m.h.lasten / 12, nodig = tot + lasten, netto = m.h.netto / 12, v = netto - nodig;
+    return '<p>Wat heb je minimaal nodig? Het Nibud maakt elk jaar een begroting voor huishoudens met een minimuminkomen. Hieronder staat het patroon voor ' + (k === 2 ? 'twee personen' : 'een alleenstaande') + ' met AOW, aangevuld met je eigen vaste lasten.</p>' +
+      '<div class="amounts">' + N.nibudPosten.map(function (r) { return '<span>' + r[0] + '</span><b>' + E(r[k]) + '</b>'; }).join('') +
+      '<span><b>Minimale uitgaven naast je woonlasten</b></span><b>' + E(tot) + '</b>' +
+      '<span>Jouw vaste lasten op je AOW-leeftijd (wonen en verplichtingen, netto)</span><b>' + E(lasten) + '</b>' +
+      '<span><b>Minimaal benodigd netto inkomen</b></span><b>' + E(nodig) + '</b>' +
+      '<span>Jouw netto inkomen op je AOW-leeftijd (schatting)</span><b>' + E(netto) + '</b>' +
+      '<span><b>' + (v < 0 ? 'Tekort' : 'Ruimte boven het minimum') + '</b></span><b>' + E(Math.abs(v)) + '</b></div>' +
+      '<p class="hint" style="margin-top:10px">Bedragen per maand. Bron: ' + N.minimumBesteedbaar.bron + '. Het Nibud gaat uit van een huurder met een netto inkomen van ' + E(k === 2 ? N.nibudInkomen.samen : N.nibudInkomen.alleen) + ' per maand (AOW, vakantiegeld, zorgtoeslag en huurtoeslag) en ' + E(k === 2 ? N.nibudInkomen.huurSamen : N.nibudInkomen.huurAlleen) + ' huur. Toeslagen rekent deze check niet mee. Heb je een koopwoning? Houd dan ook rekening met onderhoud en eigenaarslasten. Dit is een minimum, geen norm voor wat je prettig vindt.</p>';
+  }
   function calcHTML(R) {
     return '<div class="calc-breakdown"><span class="n">' + R.basis + '</span><span><b>Basiscijfer</b> — het laagste cijfer op de momenten na je pensionering</span>' +
       R.correcties.map(function (c) { return '<span class="n">' + (c.d > 0 ? '+' : '−') + Math.abs(c.d) + '</span><span>' + c.t + '</span>'; }).join('') +
@@ -294,6 +307,7 @@
     var mn = PC.NORMEN.minimumBesteedbaar, mj = R.partner ? mn.samen : mn.alleen;
     if (R.doelSoort === 'netto') $('#res-nu').innerHTML += '<p class="hint" style="margin-top:10px">Je vaste lasten tellen mee: per moment vergelijken we wat je overhoudt na je vaste lasten. Het doel is nooit lager dan je vaste lasten plus ' + E(mj / 12) + ' per maand (' + mn.bron + ', uitgaven naast de woonlasten).' +
       (R.momenten.concat(R.levens).some(function (m) { return m.s && m.s.opgehoogd; }) ? ' <b>Op een of meer momenten is je gewenste bedrag daarvoor te laag; daar rekenen we met het hogere bedrag.</b>' : '') + '</p>';
+    var nb = $('#res-nibud'); if (nb) nb.innerHTML = '<details><summary>Minimaal bestedingspatroon volgens het Nibud</summary>' + nibudHTML(R) + '</details>';
     INFO = {}; R.momenten.forEach(function (m) { m.key = m.id; INFO[m.id] = m; });
     $('#res-momenten').innerHTML = R.momenten.map(momentHTML).join('');
     $('#res-levens').innerHTML = R.levens.length ? '<h2 style="margin-top:28px">En als het tegenzit?</h2>' + R.levens.map(function (l) {
@@ -343,7 +357,7 @@
         '<h3>Jouw Pensioencijfer is een ' + R.cijfer + '</h3><p>' + oordeel(R.cijfer) + '</p>' + minTekst(R) + '<h3>Zo is het cijfer berekend</h3>' + calcHTML(R) +
         '<h3>Belangrijke momenten</h3><div class="tl">' + tijdlijn + '</div>') +
       sec(2, 'Jouw gegevens', gegevensHTML(S, 'h3')) +
-      sec(3, 'Belangrijke momenten', '<p class="notice">Bedragen zijn per jaar, in euro\'s van nu. ' + (R.doelSoort === 'netto' ? 'Het doel is je gewenste netto inkomen van ' + E(R.doel / 12) + ' per maand (' + E(R.doel) + ' per jaar). Je vaste lasten tellen mee: het doel is per moment minstens je vaste lasten plus het minimum volgens de ' + PC.NORMEN.minimumBesteedbaar.bron + '.' : R.opMinimum ? 'Het doel is het minimum volgens de ' + PC.NORMEN.minimumBesteedbaar.bron + ': ' + E(R.doel) + ' per jaar naast je woonlasten.' : 'Het doel is ' + Math.round(R.doelFactor * 100) + '% van je huidige besteedbare inkomen (' + E(R.besteedbaarNu) + ' per jaar) = ' + E(R.doel) + ' per jaar.') + '</p>' + momentenR + levensR) +
+      sec(3, 'Belangrijke momenten', '<p class="notice">Bedragen zijn per jaar, in euro\'s van nu. ' + (R.doelSoort === 'netto' ? 'Het doel is je gewenste netto inkomen van ' + E(R.doel / 12) + ' per maand (' + E(R.doel) + ' per jaar). Je vaste lasten tellen mee: het doel is per moment minstens je vaste lasten plus het minimum volgens de ' + PC.NORMEN.minimumBesteedbaar.bron + '.' : R.opMinimum ? 'Het doel is het minimum volgens de ' + PC.NORMEN.minimumBesteedbaar.bron + ': ' + E(R.doel) + ' per jaar naast je woonlasten.' : 'Het doel is ' + Math.round(R.doelFactor * 100) + '% van je huidige besteedbare inkomen (' + E(R.besteedbaarNu) + ' per jaar) = ' + E(R.doel) + ' per jaar.') + '</p>' + momentenR + levensR + '<div style="break-inside:avoid"><h3 style="margin-top:8mm">Minimaal bestedingspatroon volgens het Nibud</h3>' + nibudHTML(R) + '</div>') +
       sec(4, 'Wat je van plan bent', (S.plan ? '<p>In de Pensioencijfer tool gaf je zelf aan dat je van plan bent om:</p><p class="quote">' + esc(S.plan) + '</p>' : '') +
         ((S.acties || []).length ? '<h3>Wat je nu gaat doen</h3><ul class="checklist">' + S.acties.map(function (a) { return '<li>' + esc(a) + '</li>'; }).join('') + '</ul>' : '') +
         '<div class="cols"><h3>Mogelijkheden die je overweegt</h3>' + (S.overwogen.length ? S.overwogen.map(function (o) { return '<h4>' + o + '</h4><p>' + (uitleg[o] || '') + '</p>'; }).join('') : '<p class="muted">Geen opgegeven.</p>') +
